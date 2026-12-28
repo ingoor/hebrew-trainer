@@ -178,7 +178,7 @@ const ReadMode = (() => {
   box.addEventListener('pointerdown', () => { down = true; alive(); });
   window.addEventListener('pointerup', () => { down = false; });
   window.addEventListener('pointercancel', () => { down = false; });
-  const place = w => { const s = secs.find(o => o.el.contains(w)), no = +w.dataset.w; return { ctx: sentenceAround(s.text, no), src: Texts.titleOf(x), from: no, sec: s.i }; };
+  const place = w => { const s = secs.find(o => o.el.contains(w)), no = +w.dataset.w; return { ...placeAround(s.text, no), src: Texts.titleOf(x), from: no, sec: s.i }; };
   function pick(w) {
     hideTip();
     if (copying) copy(w.textContent, `Copied “${w.textContent}”`); else WordPop.open(w, w.textContent, place(w));
@@ -200,7 +200,7 @@ const ReadMode = (() => {
     if (!w || e.pointerType !== 'mouse' || e.buttons || !settings.hover || copying || WordPop.visible) return;
     over = w;
     tipTimer = setTimeout(async () => {
-      const r = await Translate.word(w.textContent);
+      const r = await Translate.word(w.textContent, place(w).near);
       if (over !== w || !r || WordPop.visible) return;
       tip.textContent = r.e; tip.hidden = false;
       const a = w.getBoundingClientRect();

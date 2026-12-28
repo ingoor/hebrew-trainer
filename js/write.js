@@ -218,9 +218,9 @@ const WriteMode = (() => {
   function coming(w) {
     if (w < 0 || !App.practising) return;
     if (settings.sayFirst) Speech.word(m.words[w].say);
-    if (settings.writeMeaning === 'reach') meaning.show(m.words[w].say); else meaning.prefetch(m.words[w].say);
+    if (settings.writeMeaning === 'reach') meaning.show(m.words[w].say, wordPlace(src, parts[k].from, m, w)); else meaning.prefetch(m.words[w].say, wordPlace(src, parts[k].from, m, w));
   }
-  function wordDone(w) { if (settings.sayWord) Speech.word(m.words[w].say); if (settings.writeMeaning === 'done') meaning.show(m.words[w].say); }
+  function wordDone(w) { if (settings.sayWord) Speech.word(m.words[w].say); if (settings.writeMeaning === 'done') meaning.show(m.words[w].say, wordPlace(src, parts[k].from, m, w)); }
   const sheet = makeSheet({
     get m() { return m; }, get run() { return run; }, get ink() { return ink; }, get pos() { return pos; }, set pos(v) { pos = v; },
     writable: i => writable(i), skip: () => skip(), paint: () => paint(), say: (...a) => say(...a), modelOn: () => settings.showModelMulti,
@@ -387,7 +387,7 @@ const WriteMode = (() => {
   $('outlineBtn').addEventListener('click', () => { settings.showOutline = !settings.showOutline; saveSettings(); refresh(); });
   origEl.addEventListener('click', e => {
     const w = e.target.closest('.w');
-    if (w) { const wd = m.words[+w.dataset.w]; WordPop.open(w, wd.say, { ctx: sentenceAround(m.text, countWords(m.targets.slice(0, wd.start).map(t => t.ch).join(''))), src: Texts.titleOf(x) }); }
+    if (w) { const wd = m.words[+w.dataset.w]; WordPop.open(w, wd.say, { ...wordPlace(src, parts[k].from, m, +w.dataset.w), src: Texts.titleOf(x) }); }
   });
   function controls() {
     const v = $('writeView'), model = multi() ? settings.showModelMulti : settings.showModel;

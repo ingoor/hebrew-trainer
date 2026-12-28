@@ -52,7 +52,7 @@ const Trainer = (() => {
     let list = extra ? shuffle(p.all.slice()).slice(0, max()) : [...p.due, ...p.neu].slice(0, max());
     if (!extra && p.neu.length && list.length > 4 && !list.some(v => !v.s)) { const n = Math.min(p.neu.length, Math.ceil(list.length / 5)); list.splice(-n, n, ...p.neu.slice(0, n)); }       // room for a few new words among many due ones
     const bare = list.filter(v => !v.tr);
-    if (bare.length) { box.replaceChildren(h('div', { className: 'card center' }, 'Looking up missing translations…')); await Promise.all(bare.map(Vocab.fill)); }
+    if (bare.length) { box.replaceChildren(h('div', { className: 'card center' }, 'Looking up missing translations…')); await Promise.all(bare.map(v => Vocab.fill(v))); }
     if (App.tab !== 'vocab') { stop(); return; }
     list = list.filter(v => v.tr);
     if (!list.length) { stop(); hint(p.all.length ? 'These words have no translation yet. Connect to the internet, or add one with “Edit”.' : 'There are no words in this group.', true); return; }

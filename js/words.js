@@ -3,7 +3,7 @@
 
 /* ---------- translation ---------- */
 const Translate = (() => {
-  const MAX = 3000, pending = new Map();
+  const MAX = 6000, WAIT = 2500, pending = new Map(), unmarked = new Set();
   let failHinted = false;
   const letters = w => [...plain(w)].filter(c => HEB_RE.test(c)).join('');
   function remember(k, v) {
@@ -39,15 +39,62 @@ const Translate = (() => {
     pending.set(k, p);
     return p;
   }
-  /* One word: own vocabulary, built-in dictionary, online, built-in dictionary without prefixes. Resolves to { e, p, note, src } or null. */
-  async function word(w) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const unescape = s => new DOMParser().parseFromString(s, 'text/html').body.textContent;
+  /* What a word means in its sentence. Google gets the sentence with the word marked and returns it with the translation marked.
+     near: { words, i } from placeAround. Resolves to English, or null when there is no sentence, no connection or no mark in the answer. */
+  function inSentence(w, near) {
+    if (!settings.onlineTranslate || !near || !near.words) return Promise.resolve(null);
+    const { words, i } = near, at = words[i].indexOf(w);
+    if (at < 0) return Promise.resolve(null);
+    let n = i; for (const c of words.join(' ')) n = (Math.imul(n, 31) + c.codePointAt(0)) | 0;
+    const k = `${w}@${(n >>> 0).toString(36)}`;                    // a short key: the sentences themselves are not kept
+    if (data.tr[k] || unmarked.has(k)) return Promise.resolve(data.tr[k] ? data.tr[k].e : null);
+    if (pending.has(k)) return pending.get(k);
+    const q = words.map((x, j) => (j === i ? `${esc(x.slice(0, at))}<span>${esc(w)}</span>${esc(x.slice(at + w.length))}` : esc(x))).join(' ');
+    const p = (async () => {
+      let e = null;
+      try {
+        let d = await get('https://translate.googleapis.com/translate_a/t?client=gtx&sl=iw&tl=en&format=html&q=' + encodeURIComponent(q));
+        while (Array.isArray(d)) d = d[0];
+        const hit = /<span>(.*?)<\/span>/is.exec(d || '');
+        if (hit) e = unescape(hit[1]).trim().replace(/^[\s.,;:!?"“”]+|[\s.,;:!?"“”]+$/g, '');
+        if (e && !HEB_RE.test(e) && countWords(e) <= 6) remember(k, { e }); else { e = null; unmarked.add(k); }
+      } catch (_) { /* the word alone is translated */ }
+      pending.delete(k);
+      return e;
+    })();
+    pending.set(k, p);
+    return p;
+  }
+  /* One word, with its sentence when there is one. The meaning in the sentence comes first, what is known about the word alone stays as a note.
+     A slow answer is not waited for; it is kept for the next time. */
+  async function word(w, near) {
+    const late = new Promise(done => setTimeout(done, WAIT, null));
+    const [r, e] = await Promise.all([alone(w), Promise.race([inSentence(trimWord(w), near), late])]);
+    if (!e) return r;
+    const same = r && r.e.toLowerCase() === e.toLowerCase(), known = r && /^(My vocabulary|Built-in dictionary)$/.test(r.src);
+    return { e, p: r ? r.p : '', note: !r ? '' : known && !same ? `${r.src}: ${r.e}` : r.note, save: withMore(e, r), src: 'Google Translate, in this sentence' };
+  }
+  /* For the vocabulary: the meaning in the sentence, then up to three others that say something new, as in "the protection (defense, security)" */
+  function withMore(e, r) {
+    const norm = t => t.toLowerCase().replace(/^(the|a|an|to) /, '').replace(/our/g, 'or').replace(/ce\b/g, 'se'), seen = [norm(e)], more = [];
+    for (const t of (r && r.more) || []) {
+      const n = norm(t);
+      if (!n || more.length === 3 || seen.includes(n) || ` ${seen[0]} `.includes(` ${n} `)) continue;
+      seen.push(n); more.push(t);
+    }
+    return more.length ? `${e} (${more.join(', ')})` : e;
+  }
+  /* Without a sentence: own vocabulary, built-in dictionary, online, built-in dictionary without prefixes. Resolves to { e, p, note, src, more: single meanings } or null. */
+  async function alone(w) {
     const l = letters(w), own = Vocab.find(w), dict = DICT.get(l);
     if (own && own.tr) return { e: own.tr, p: dict ? dict.p : '', src: 'My vocabulary' };
-    if (dict) return { e: dict.e, p: dict.p, src: 'Built-in dictionary' };
+    if (dict) return { e: dict.e, p: dict.p, src: 'Built-in dictionary', more: dict.e.replace(/\([^)]*\)/g, '').split(/[;,]/).map(t => t.trim()) };
     const res = await online(trimWord(w));
     if (res) {
       const fits = res.terms && dictMatches(res), note = fits && res.alt && res.alt.length ? (res.pos ? `(${res.pos}) ` : '') + res.alt.join(', ') : '';
-      return { e: res.e, p: res.p ? '≈ ' + res.p : '', note, src: res.src || 'Google Translate' };
+      return { e: res.e, p: res.p ? '≈ ' + res.p : '', note, src: res.src || 'Google Translate', more: note ? res.alt : [] };
     }
     const hit = lookupWord(l);
     return hit ? { e: hit.e, p: hit.p, note: hit.pre ? [...hit.pre].map(c => `${c} ${PREFIX_MEANING[c]}`).join(' + ') + ` · word ${hit.base}` : '', src: 'Built-in dictionary' } : null;
@@ -63,7 +110,7 @@ const Translate = (() => {
     if (!HEB_RE.test(he) || x.src === 'alpha') return null;
     if (x.src !== 'suggest' && words.length > 1) { const r = await online(he, true); return r && r.e; }
     const out = [];
-    for (const w of words) { const v = Vocab.find(w), d = DICT.get(letters(w)), r = v && v.tr ? { e: v.tr } : d || await online(trimWord(w), true) || lookupWord(letters(w)); out.push(r ? r.e.split(/[;,]/)[0].trim() : '?'); }
+    for (const w of words) { const v = Vocab.find(w), d = DICT.get(letters(w)), r = v && v.tr ? { e: v.tr } : d || await online(trimWord(w), true) || lookupWord(letters(w)); out.push(r ? r.e.replace(/ \(.{2,}\)$/, '').split(/[;,]/)[0].trim() : '?'); }
     return out.some(e => e !== '?') ? out.join(', ') : null;
   }
   return { word, sentence, title };
@@ -138,7 +185,7 @@ const WordPop = (() => {
   }
   const meaning = r => (r ? [r.p && mk('div', 'wp-pron', r.p), mk('div', 'wp-en', r.e), r.note && mk('div', 'wp-note', r.note), mk('div', 'wp-src', r.src)]
     : [mk('div', 'wp-en', 'No translation found.')]);
-  /* el: the word on the screen; word: with vowel marks; o.ctx: its sentence; o.from: number of the word in the text (adds "Type / Write from here") */
+  /* el: the word on the screen; word: with vowel marks; o.ctx: its sentence; o.near: its place there, for the translation; o.from: number of the word in the text (adds "Type / Write from here") */
   async function open(el, word, o = {}) {
     hide();
     const t = ++token, w = trimWord(word), he = mk('span', 'wp-he', w); he.lang = 'he'; he.dir = 'rtl';
@@ -158,12 +205,12 @@ const WordPop = (() => {
     };
     paintAdd();
     const listen = h('button', { type: 'button', className: 'icon-btn small', title: 'Listen again', ariaLabel: 'Listen again', onclick: () => Speech.say(w) }, icon('sound'));
-    box.replaceChildren(h('div', { className: 'wp-top' }, he, listen), out, part, h('div', { className: 'wp-row' }, add, arch,
+    box.replaceChildren(h('div', { className: 'wp-top' }, he, listen), out, part || '', h('div', { className: 'wp-row' }, add, arch,
       o.from != null && button('Type from here', () => { hide(); App.setMode('type', o.from, o.sec); }, 'small'),
       o.from != null && button('Write from here', () => { hide(); App.setMode('write', o.from, o.sec); }, 'small')));
     const r = el.getBoundingClientRect();
     place(r);
-    const res = await Translate.word(w);
+    const res = await Translate.word(w, o.near);
     if (t !== token) return;
     out.replaceChildren(...meaning(res).filter(Boolean));
     place(el.getBoundingClientRect());
@@ -189,23 +236,34 @@ function meaningLine(el) {
   let t = 0;
   return {
     clear() { t++; el.replaceChildren(); el.hidden = !settings.showMeaning; },
-    prefetch(w) { if (settings.showMeaning && w) Translate.word(w); },
-    async show(w) {
+    prefetch(w, at = {}) { if (settings.showMeaning && w) Translate.word(w, at.near); },
+    async show(w, at = {}) {
       const my = ++t;
       el.hidden = !settings.showMeaning;
       if (el.hidden) return;
-      const r = await Translate.word(w);
+      const r = await Translate.word(w, at.near);
       if (my !== t) return;
       const he = mk('bdi', 'ml-he', w); he.lang = 'he'; Vocab.underline([he]);
       el.replaceChildren(he, ...(r ? [r.p && mk('span', 'ml-pron', r.p), mk('b', null, r.e)].filter(Boolean) : [mk('span', 'muted', 'no translation')]));
-      if (!Vocab.find(w) && !he.dataset.entry) el.append(button('+ Vocabulary', async e => { const b = e.currentTarget; b.disabled = true; await Vocab.add(w); b.textContent = 'In vocabulary ✓'; }, 'small quiet'));
+      if (!Vocab.find(w) && !he.dataset.entry) el.append(button('+ Vocabulary', async e => { const b = e.currentTarget; b.disabled = true; await Vocab.add(w, { ctx: at.ctx }); b.textContent = 'In vocabulary ✓'; }, 'small quiet'));
     }
   };
 }
 
-/* The sentence a word stands in, to keep with the word in the vocabulary */
-function sentenceAround(text, wordNo) {
+/* Where a word stands: ctx = its sentence, to keep with the word in the vocabulary ('' for a long one), near = { words, i } for the
+   translation, at most 20 words on each side. A list of single words has no sentences. */
+function placeAround(text, wordNo) {
   let n = 0;
-  for (const s of text.split(/(?<=[.!?…׃])\s+|\n+/)) { const c = countWords(s); if (wordNo < n + c) return c > 1 && s.length < 300 ? s.trim() : ''; n += c; }
-  return '';
+  for (const s of text.split(/(?<=[.!?…׃])\s+|\n+/)) {
+    const words = s.match(/\S+/g) || [], i = wordNo - n;
+    if (i < words.length) {
+      if (words.length < 2) break;
+      const from = Math.max(0, i - 20), list = App.text && App.text.src === 'suggest';
+      return { ctx: s.length < 300 && !list ? s.trim() : '', near: list ? null : { words: words.slice(from, i + 21), i: i - from } };
+    }
+    n += words.length;
+  }
+  return { ctx: '', near: null };
 }
+/* The same for word w of m, a part of the text src in Type or Write; from: number of its first word. The sentence may go on in the next part. */
+const wordPlace = (src, from, m, w) => placeAround(src, from + countWords(m.targets.slice(0, m.words[w].start).map(t => t.ch).join('')));

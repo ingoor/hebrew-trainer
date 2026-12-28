@@ -77,7 +77,13 @@ const Vocab = (() => {
     Vocab.mark(); badge();
     return v;
   }
-  async function fill(v) { const r = await Translate.word(v.word); if (r && !v.tr) { v.tr = r.e; touch(v); } return v; }
+  /* The meaning in the sentence kept with the word, if there is one, with other meanings in brackets */
+  async function fill(v) {
+    const words = (v.ctx || '').match(/\S+/g) || [], i = words.findIndex(x => trimWord(x) === v.word);
+    const r = await Translate.word(v.word, i < 0 ? null : { words, i });
+    if (r && !v.tr) { v.tr = r.save || r.e; touch(v); }
+    return v;
+  }
 
   /* Words that suggested texts should use: due ones first, then new ones; in each group the ones practised longest ago first */
   function toPractise() {
