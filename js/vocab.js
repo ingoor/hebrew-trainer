@@ -74,13 +74,15 @@ const Vocab = (() => {
       save();
       if (!v.tr) await fill(v);
     }
-    Vocab.mark(); badge();
+    Vocab.mark(); badge(); Sounds.kick();
     return v;
   }
+  /* The place of a word in the sentence kept with it, or null */
+  function near(v) { const words = (v.ctx || '').match(/\S+/g) || [], i = words.findIndex(x => trimWord(x) === v.word); return i < 0 ? null : { words, i }; }
+  const say = v => Speech.say(v.word, near(v));
   /* The meaning in the sentence kept with the word, if there is one, with other meanings in brackets */
   async function fill(v) {
-    const words = (v.ctx || '').match(/\S+/g) || [], i = words.findIndex(x => trimWord(x) === v.word);
-    const r = await Translate.word(v.word, i < 0 ? null : { words, i });
+    const r = await Translate.word(v.word, near(v));
     if (r && !v.tr) { v.tr = r.save || r.e; touch(v); }
     return v;
   }
@@ -153,12 +155,12 @@ const Vocab = (() => {
       };
       return h('li', { className: 'v-row' }, h('form', { className: 'v-edit', onsubmit: e => { e.preventDefault(); done(); } }, f('Hebrew', word), f('Meaning', tr), f('Own note', note), f('Example sentence', ctx),
         mk('p', 'muted', v.s ? `${level(v)}, ${nextReview(v)}. ${plural(v.s.n, 'answer')}, forgotten ${plural(v.s.l, 'time')}.` : 'Not trained yet.'),
-        h('div', { className: 'row wrap' }, h('button', { type: 'submit', className: 'btn small primary' }, 'Save'), button('Cancel', () => { editing = null; drawList(); }, 'small'), button('Listen', () => Speech.say(v.word), 'small'),
+        h('div', { className: 'row wrap' }, h('button', { type: 'submit', className: 'btn small primary' }, 'Save'), button('Cancel', () => { editing = null; drawList(); }, 'small'), button('Listen', () => say(v), 'small'),
           v.s && button('Start over', async () => { if (await ask('Start this word over?', ['Its review dates and answers are cleared. The word stays.'], 'Start over')) { delete v.s; touch(v, 'su'); badge(); drawList(); } }, 'small'))));
     }
     const pr = v.pr || {}, did = [pr.type && `typed ${pr.type}×`, (pr.cursive || pr.print) && `written ${(pr.cursive || 0) + (pr.print || 0)}×`].filter(Boolean).join(', ');
     return h('li', { className: 'v-row' },
-      h('button', { type: 'button', className: 'v-main', title: 'Listen', onclick: () => Speech.say(v.word) }, h('span', { className: 'v-he', lang: 'he', dir: 'rtl' }, heb(v)), mk('span', 'v-tr', v.tr || 'no translation')),
+      h('button', { type: 'button', className: 'v-main', title: 'Listen', onclick: () => say(v) }, h('span', { className: 'v-he', lang: 'he', dir: 'rtl' }, heb(v)), mk('span', 'v-tr', v.tr || 'no translation')),
       mk('span', 'v-sub', [v.archived ? 'Archived' : `${level(v)}, ${nextReview(v)}`, did].filter(Boolean).join(' · ')),
       h('span', { className: 'row v-act' }, button('Edit', () => { editing = v.id; drawList(); }, 'small quiet'),
         button(v.archived ? 'Restore' : 'Archive', () => { v.archived = !v.archived; touch(v); render(); }, 'small quiet'),
@@ -231,7 +233,7 @@ const Vocab = (() => {
   });
   return {
     archive, judge, matcher, underline, marked, mark,
-    EXERCISE, find, valid, add, put, fill, touch, remove, save, heb, badge, toPractise, practised, next, when, plan, answersOn, active, render, level, importWords,
+    EXERCISE, find, valid, add, put, fill, near, say, touch, remove, save, heb, badge, toPractise, practised, next, when, plan, answersOn, active, render, level, importWords,
     start: () => Trainer.start('mix'), back: () => Trainer.back(), pause: () => Trainer.pause(), key: e => Trainer.key(e)
   };
 })();

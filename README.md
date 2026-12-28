@@ -14,6 +14,7 @@ Open it: https://ingoor.github.io/hebrew-trainer/ (works offline after the first
 - **Type:** Hebrew or phonetic keyboard, keys on the screen, hands that show the finger, speech for letters and words, wrong letters corrected by themselves or by hand.
 - **Write:** letter by letter, word by word or a whole text on pages, always cursive, stroke order, a view with more room. The text to copy is right above the writing box; both have their own size.
 - **Words, in every mode:** tap a word to hear it, translate it as it is meant in its sentence (Google; else own vocabulary, built-in dictionary, Google or MyMemory for the word alone), add it to the vocabulary, or archive it when you know it by heart. Words of the vocabulary that are not archived have a dotted underline in all three modes, also with prefixes (בשוק for שוק), in the line below the text and in example sentences.
+- **Pronunciation:** the voice of the device gets the vowel marks that Dicta finds from the sentence. With a Gemini key, a Gemini voice reads the words of the vocabulary and what was listened to; a few sounds are made each day and stored on the device.
 - **Vocabulary:** seven exercises with spaced repetition (smart mix, flashcards, multiple choice, listening, typing, handwriting, fill the gap) and matching pairs, starter words, adding many words, statistics, export and import.
 - **Statistics per skill** (typing, writing; also writing print if it was practised earlier): wrong letters, rating, records, charts.
 - **Shared by all modes:** streak, daily goal in minutes or texts, badges, voice, look, text size.
@@ -34,6 +35,7 @@ Plain HTML, CSS and JavaScript without a build step. The files in `js/` are clas
 | `js/text.js` | letters and words of a text, splitting into parts, the last 20 texts and 5 books |
 | `js/dict.js`, `js/hebrew.js`, `js/letters.js` | dictionary; letters and keyboard layout; stroke models and the letter check (copied unchanged) |
 | `js/words.js` | translation, speech, the popup of a word |
+| `js/voice.js` | vowel marks for the voice (Dicta), stored sounds of the Gemini voice |
 | `js/session.js` | one run: clock and letter counts |
 | `js/suggest.js` | lists of single words: due words, weak letters, all 27 letters |
 | `js/review.js` | the self-check after reading |
@@ -77,4 +79,5 @@ sh test/all.sh
 
 - Cursive letter shapes: based on the font **Ktav Yad CLM** by Maxim Iorsh, Culmus project, GNU GPL 2. Stroke order after the chart of Behrman House.
 - Letter check: based on the **$P point-cloud recognizer** by R.-D. Vatavu, L. Anthony and J. O. Wobbrock.
+- Vowel marks for the voice: **Nakdan** by Dicta, The Israel Center for Text Analysis.
 - Icons: Tabler Icons (MIT). Fonts: Assistant and Frank Ruhl Libre (SIL Open Font License), loaded from Google Fonts.

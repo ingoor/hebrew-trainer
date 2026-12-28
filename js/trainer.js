@@ -27,7 +27,7 @@ const Trainer = (() => {
   const plan = () => Vocab.plan(inScope), today = () => Vocab.answersOn(dayKey()), max = () => (settings.roundSize === 'all' ? Infinity : +settings.roundSize);
   const he = v => h('div', { className: 'fc-he', lang: 'he', dir: 'rtl' }, shown(v)), mean = v => h('div', { className: 'fc-en' }, v.tr || '–'), lab = t => mk('div', 'muted', t);
   const row = (...k) => h('div', { className: 'row center wrap' }, ...k), qcard = (...k) => h('div', { className: 'card fc' }, ...k.flat().filter(Boolean));
-  const listen = v => button('Listen', () => Speech.say(v.word), 'small'), auto = v => { if (settings.cardSay) Speech.say(v.word); };
+  const listen = v => button('Listen', () => Vocab.say(v), 'small'), auto = v => { if (settings.cardSay) Vocab.say(v); };
   const tile = (v, t) => h('div', { className: 'tile' }, mk('b', null, String(v)), mk('span', null, t));
   const primary = (t, f) => button(t, f, 'primary'), num = (b, n) => { b.dataset.key = n; return b; };
 
@@ -166,8 +166,8 @@ const Trainer = (() => {
     return [g, keys(`Keys: 1 to ${all.length}`)];
   }
   function choice(v, toHeb, byEar) {
-    show(title(), qcard(lab(byEar ? 'Which meaning do you hear?' : toHeb ? 'Which word is this in Hebrew?' : 'What does this mean?'), byEar ? button('Listen again', () => Speech.say(v.word)) : toHeb ? mean(v) : [he(v), listen(v)]), options(v, toHeb));
-    if (byEar) Speech.say(v.word); else if (!toHeb) auto(v);
+    show(title(), qcard(lab(byEar ? 'Which meaning do you hear?' : toHeb ? 'Which word is this in Hebrew?' : 'What does this mean?'), byEar ? button('Listen again', () => Vocab.say(v)) : toHeb ? mean(v) : [he(v), listen(v)]), options(v, toHeb));
+    if (byEar) Vocab.say(v); else if (!toHeb) auto(v);
   }
   function gap(v) { const g = gapOf(v); show(title(), qcard(lab('Which word is missing?'), line(g[0], '\u2067_____\u2069', g[2])), options(v, true)); }
   function typeIt(v) {
@@ -234,7 +234,7 @@ const Trainer = (() => {
       mk('p', null, `${plural(s.n, 'answer')}, ${s.n ? Math.round(100 * s.ok / s.n) : 0}% known. Today: ${t.n} of ${settings.cardGoal}.` + (s.extra ? ' Extra practice does not change the review dates.' : '')),
       row(more ? primary('Keep training', () => start('mix', false)) : button('Extra practice', () => start('mix', true)), button('Back to the list', () => { view = ''; Vocab.render(); }, more ? '' : 'primary'), button('Read these words in a text', () => App.suggest(s.ids)))),
     settings.learned === 'auto' && fresh.length > 0 && h('div', { className: 'card', dir: 'auto' }, 'Learned and archived: ' + names(fresh)), askCard,
-    miss.length > 0 && h('div', { className: 'card' }, mk('h2', null, 'Words to look at again'), h('ul', { className: 'v-list' }, miss.map(v => h('li', { className: 'v-row' }, h('button', { type: 'button', className: 'v-main', onclick: () => Speech.say(v.word) }, h('span', { className: 'v-he', lang: 'he', dir: 'rtl' }, shown(v)), mk('span', 'v-tr', v.tr))))))].filter(Boolean));
+    miss.length > 0 && h('div', { className: 'card' }, mk('h2', null, 'Words to look at again'), h('ul', { className: 'v-list' }, miss.map(v => h('li', { className: 'v-row' }, h('button', { type: 'button', className: 'v-main', onclick: () => Vocab.say(v) }, h('span', { className: 'v-he', lang: 'he', dir: 'rtl' }, shown(v)), mk('span', 'v-tr', v.tr))))))].filter(Boolean));
   }
 
   /* ---------- pages: starter words, many words, statistics ---------- */

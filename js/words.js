@@ -140,7 +140,7 @@ const Voices = {
 };
 /* Words always play to the end; letter names cut each other off. */
 const Speech = {
-  q: [], cur: null, seq: 0, wd: 0, told: false,
+  q: [], cur: null, last: null, wd: 0, told: false,
   letter(ch) {
     if (!hasSpeech || !LETTER_NAMES[ch]) return;
     this.q = this.q.filter(x => x.type !== 'letter');
@@ -148,25 +148,50 @@ const Speech = {
     this.q.push({ type: 'letter', text: LETTER_NAMES[ch] });
     this.pump();
   },
-  word(text) { if (!hasSpeech || !text) return; this.q.push({ type: 'word', text }); this.pump(); },
-  /* Asked for by the user: starts at once, and says why when it cannot speak */
-  say(text) {
-    this.stopAll(); this.lastSaid = text;
-    if (!Voices.pick()) { if (!this.told) { this.told = true; hint('No Hebrew voice was found on this device. See Settings › Speech.', true); } return; }
-    for (const c of chunks(text)) this.word(c);
+  /* near: { words, i }, the sentence of a word: it decides the vowels (see voice.js) */
+  word(text, near) { if (!text) return; this.q.push({ type: 'word', text, near }); this.pump(); },
+  /* Asked for by the user: starts at once, and says why when it cannot speak. onSound: called when a stored Gemini sound is played */
+  say(text, near, onSound) {
+    this.stopAll(); this.last = [text, near];
+    if (!Voices.pick() && !Sounds.on) { this.noVoice(); return; }
+    for (const c of chunks(text)) { this.q.push({ type: 'word', text: c, near, onSound, asked: true }); this.pump(); }
   },
-  repeat() { if (this.lastSaid) this.say(this.lastSaid); },
+  noVoice() { if (!this.told) { this.told = true; hint('No Hebrew voice was found on this device. See Settings › Speech.', true); } },
+  repeat() { if (this.last) this.say(...this.last); },
   stopAll() { this.q = []; this.stopCurrent(); },
-  stopCurrent() { if (!this.cur) return; this.cur = null; clearTimeout(this.wd); try { speechSynthesis.cancel(); } catch (_) { /* ignore */ } },
-  pump() {
+  stopCurrent() {
+    const c = this.cur; if (!c) return;
+    this.cur = null; clearTimeout(this.wd);
+    if (c.audio) c.audio.pause(); else if (hasSpeech) try { speechSynthesis.cancel(); } catch (_) { /* ignore */ }
+  },
+  done(item) { if (this.cur !== item) return; this.cur = null; clearTimeout(this.wd); this.pump(); },
+  /* The words with their vowel marks, and their stored sound if there is one. Nobody waits long for it: then the plain text is spoken */
+  async ready(item) {
+    const find = async () => { const f = await Vowels.find(item.text, item.near); return { ...f, clip: await Sounds.stored(f.text) }; };
+    return Promise.race([find().catch(() => ({ text: item.text })), new Promise(ok => setTimeout(ok, 1500, { text: item.text }))]);
+  },
+  async pump() {
     if (this.cur || !this.q.length) return;
+    const item = this.cur = this.q.shift();
+    if (item.type === 'letter' || (!settings.voiceVowels && !Sounds.on)) { this.device(item, item.text); return; }
+    const r = await this.ready(item);
+    if (this.cur !== item) return;
+    if (r.clip) { this.clip(item, r); return; }
+    if (r.sure) Sounds.want(r.text);
+    this.device(item, r.text);
+  },
+  clip(item, r) {
+    const a = item.audio = new Audio(r.clip.url), free = () => URL.revokeObjectURL(r.clip.url);
+    const fail = () => { free(); if (this.cur !== item || !item.audio) return; item.audio = null; clearTimeout(this.wd); this.device(item, r.text); };
+    a.playbackRate = settings.rate; a.onended = () => { free(); this.done(item); }; a.onerror = fail;
+    this.wd = setTimeout(() => this.done(item), 60000);
+    a.play().then(() => { if (item.onSound) item.onSound(r.text); }, fail);
+  },
+  device(item, text) {
     const voice = Voices.pick();
-    if (!voice) { this.q = []; return; }
-    const item = this.q.shift(), id = ++this.seq, u = new SpeechSynthesisUtterance(item.text);
-    u.voice = voice; u.lang = voice.lang; u.rate = settings.rate;
-    item.id = id; item.u = u; this.cur = item;
-    const done = () => { if (this.cur && this.cur.id === id) { this.cur = null; clearTimeout(this.wd); this.pump(); } };
-    u.onend = done; u.onerror = done;
+    if (!voice) { if (item.asked) this.noVoice(); this.done(item); return; }
+    const u = item.u = new SpeechSynthesisUtterance(text), done = () => this.done(item);
+    u.voice = voice; u.lang = voice.lang; u.rate = settings.rate; u.onend = done; u.onerror = done;
     this.wd = setTimeout(done, 2500 + item.text.length * 350 / settings.rate);
     try { if (speechSynthesis.paused) speechSynthesis.resume(); speechSynthesis.speak(u); } catch (_) { done(); }
   }
@@ -190,7 +215,9 @@ const WordPop = (() => {
     hide();
     const t = ++token, w = trimWord(word), he = mk('span', 'wp-he', w); he.lang = 'he'; he.dir = 'rtl';
     anchor = el; el.classList.add('sel');
-    Speech.say(w);
+    const wrong = button('Wrong pronunciation', async () => { wrong.hidden = true; await Sounds.wrong(wrong.sound); if (t === token) speak(); hint('This word is now read by the voice of your device.'); }, 'small'); wrong.hidden = true;
+    const speak = () => Speech.say(w, o.near, sound => { if (t !== token) return; wrong.sound = sound; wrong.hidden = false; place(el.getBoundingClientRect()); });
+    speak();
     const out = h('div', { className: 'wp-out' }, mk('div', 'wp-en', '…'));
     const add = button('', async () => { add.disabled = true; await Vocab.add(w, { ctx: o.ctx, src: o.src }); if (t === token) paintAdd(); }, 'small');
     /* A word that is known by heart goes to the archive: it is no longer asked and loses its underline */
@@ -204,10 +231,10 @@ const WordPop = (() => {
       const a = entry(); arch.hidden = !a; arch.textContent = a && a.archived ? 'Learn it again' : 'I know it: archive';
     };
     paintAdd();
-    const listen = h('button', { type: 'button', className: 'icon-btn small', title: 'Listen again', ariaLabel: 'Listen again', onclick: () => Speech.say(w) }, icon('sound'));
+    const listen = h('button', { type: 'button', className: 'icon-btn small', title: 'Listen again', ariaLabel: 'Listen again', onclick: speak }, icon('sound'));
     box.replaceChildren(h('div', { className: 'wp-top' }, he, listen), out, part || '', h('div', { className: 'wp-row' }, add, arch,
       o.from != null && button('Type from here', () => { hide(); App.setMode('type', o.from, o.sec); }, 'small'),
-      o.from != null && button('Write from here', () => { hide(); App.setMode('write', o.from, o.sec); }, 'small')));
+      o.from != null && button('Write from here', () => { hide(); App.setMode('write', o.from, o.sec); }, 'small'), wrong));
     const r = el.getBoundingClientRect();
     place(r);
     const res = await Translate.word(w, o.near);

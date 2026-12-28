@@ -86,11 +86,11 @@ const TypeMode = (() => {
   function announce() {
     const w = m.wordAt[pos()];
     if (!settings.sayFirst || w == null || w < 0 || w <= announced || m.words[w].start !== pos()) return;
-    announced = w; if (App.practising) Speech.word(m.words[w].say);
+    announced = w; if (App.practising) Speech.word(m.words[w].say, wordPlace(src, parts[k].from, m, w).near);
   }
   const canonLetter = c => (HEB_RE.test(c) ? c : canon(c));
   function wordDone(w) {
-    if (settings.sayWord) Speech.word(m.words[w].say);
+    if (settings.sayWord) Speech.word(m.words[w].say, wordPlace(src, parts[k].from, m, w).near);
     if (settings.meaningPlace === 'word') tipAbove(w); else meaning.show(m.words[w].say, wordPlace(src, parts[k].from, m, w));
     prefetch(w + 1);
   }
@@ -110,7 +110,7 @@ const TypeMode = (() => {
     tip.style.top = Math.max(0, Math.min(a.top, b.top) - box.top - tip.offsetHeight - 2) + 'px';
     tipTimer = setTimeout(hideTip, 3000);
   }
-  const prefetch = w => { if (m.words[w]) meaning.prefetch(m.words[w].say, wordPlace(src, parts[k].from, m, w)); };
+  const prefetch = w => { if (!m.words[w]) return; const at = wordPlace(src, parts[k].from, m, w); meaning.prefetch(m.words[w].say, at); if (settings.sayWord || settings.sayFirst) Vowels.ahead(at.near); };
   function back(word) {
     if (!typed.length || run.complete) return;
     run.start();

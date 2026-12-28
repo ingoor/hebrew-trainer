@@ -1,7 +1,7 @@
 /* Offline: the whole app is stored when it is installed. Raise VERSION (and APP_VERSION in js/base.js) with every release. */
-const VERSION = '0.4.14', CACHE = 'hebrew-trainer-' + VERSION, FONTS = 'hebrew-trainer-fonts';
+const VERSION = '0.4.15', CACHE = 'hebrew-trainer-' + VERSION, FONTS = 'hebrew-trainer-fonts';
 const FILES = ['./', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
-  ...['base', 'store', 'text', 'docs', 'dict', 'hebrew', 'letters', 'words', 'session', 'suggest', 'progress', 'review', 'read', 'type', 'hands', 'sheet', 'write', 'vocab', 'trainer', 'gemini', 'guide', 'import', 'sync', 'changes', 'app'].map(f => `js/${f}.js`)];
+  ...['base', 'store', 'text', 'docs', 'dict', 'hebrew', 'letters', 'words', 'voice', 'session', 'suggest', 'progress', 'review', 'read', 'type', 'hands', 'sheet', 'write', 'vocab', 'trainer', 'gemini', 'guide', 'import', 'sync', 'changes', 'app'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 /* Only this app's own caches: all apps on ingoor.github.io share one cache storage */
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => /^hebrew-trainer-\d/.test(k) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

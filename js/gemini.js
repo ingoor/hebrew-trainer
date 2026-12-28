@@ -122,7 +122,7 @@ const Gemini = (() => {
   function saveKey() {
     const k = typedKey(), no = !k ? 'Enter your API key first.' : !keyLike(k) ? 'This does not look like an API key.' : !setKey(k) ? 'The key could not be saved in this browser.' : '';
     hint2('genMsg', no); if (no) { $('genKey').focus(); return; }
-    edit = false; render(); $('genStat').textContent = 'API key saved on this device.';
+    edit = false; render(); $('genStat').textContent = 'API key saved on this device.'; Sounds.kick();
   }
   async function forget() {
     if (!await ask('Remove the API key?', ['It is removed from this browser. You can paste it again later.'], 'Remove')) return;
@@ -175,5 +175,5 @@ const Gemini = (() => {
   $('genDlg').addEventListener('close', () => { if (ctl && !$('genDlg').open) ctl.abort('closed'); });
   $('genSingle').addEventListener('click', () => { $('genDlg').close(); App.singleWords(); });
   function show(s) { if (ctl) return; sug = s; edit = false; hint2('genMsg', ''); $('genStat').textContent = ''; render(); if (!$('genDlg').open) openDialog($('genDlg')); }
-  return { get ready() { return !!getKey(); }, open() { show(null); }, suggest(ids = null) { show({ ids }); if (getKey()) write(); } };
+  return { get ready() { return !!getKey(); }, get key() { return getKey(); }, open() { show(null); }, suggest(ids = null) { show({ ids }); if (getKey()) write(); } };
 })();
