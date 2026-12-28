@@ -22,7 +22,7 @@ const Guide = (() => {
       steps(['Open ', link('https://aistudio.google.com/apikey', 'Google AI Studio'), ' and sign in with a Google account. The first time, accept the terms.'],
         ['The page ', b('API keys'), ' may already show a key that Google made for you. If not, press ', b('Create API key'), '. If it asks for a project, let it create a new one.'],
         'Copy the key.',
-        ['Come back here, press the button below, paste the key and press ', b('Write text'), '. The key is saved when the first text arrives.']),
+        ['Come back here, press the button below, paste the key and press ', b('Save key'), '. To change or remove it later: Settings › Texts by Gemini › Your free key.']),
       h('div', { className: 'row' }, button('Enter the key', () => { $('guideDlg').close(); Gemini.open(); }, 'primary')),
       note('The key stays in this browser. It is not in backups and is not synced, so repeat this on every device. Never give it to anybody. Google sets a daily limit for free use, and may use free requests to improve its products.'),
       note('Length, difficulty and vowel marks of the texts: Settings › Texts by Gemini. Without a key you can still use your own texts, books, web pages and lists of single words.')]],
