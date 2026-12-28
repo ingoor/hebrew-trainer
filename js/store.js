@@ -5,7 +5,7 @@
 const DEFAULTS = Object.freeze({
   // everywhere
   fontSize: 28, showMeaning: true, onlineTranslate: true, beepWrong: true, highlightNext: true,
-  voiceURI: '', rate: 0.9, sayWord: true, sayFirst: false, sayLetter: true, spellLetters: true,
+  voiceURI: '', voiceVowels: true, geminiVoice: true, rate: 0.9, sayWord: true, sayFirst: false, sayLetter: true, spellLetters: true,
   goalType: 'minutes', goalMinutes: 10, goalTexts: 3, historySessions: '5', suggestWords: 20,
   showTimer: true, showStats: true, showProgress: true, remember: true,
   // reading

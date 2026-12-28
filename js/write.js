@@ -217,10 +217,11 @@ const WriteMode = (() => {
   /* A new word begins: hear it and see its meaning before writing it, both as set */
   function coming(w) {
     if (w < 0 || !App.practising) return;
-    if (settings.sayFirst) Speech.word(m.words[w].say);
-    if (settings.writeMeaning === 'reach') meaning.show(m.words[w].say, wordPlace(src, parts[k].from, m, w)); else meaning.prefetch(m.words[w].say, wordPlace(src, parts[k].from, m, w));
+    const at = wordPlace(src, parts[k].from, m, w);
+    if (settings.sayFirst) Speech.word(m.words[w].say, at.near); else if (settings.sayWord) Vowels.ahead(at.near);
+    if (settings.writeMeaning === 'reach') meaning.show(m.words[w].say, at); else meaning.prefetch(m.words[w].say, at);
   }
-  function wordDone(w) { if (settings.sayWord) Speech.word(m.words[w].say); if (settings.writeMeaning === 'done') meaning.show(m.words[w].say, wordPlace(src, parts[k].from, m, w)); }
+  function wordDone(w) { if (settings.sayWord) Speech.word(m.words[w].say, wordPlace(src, parts[k].from, m, w).near); if (settings.writeMeaning === 'done') meaning.show(m.words[w].say, wordPlace(src, parts[k].from, m, w)); }
   const sheet = makeSheet({
     get m() { return m; }, get run() { return run; }, get ink() { return ink; }, get pos() { return pos; }, set pos(v) { pos = v; },
     writable: i => writable(i), skip: () => skip(), paint: () => paint(), say: (...a) => say(...a), modelOn: () => settings.showModelMulti,

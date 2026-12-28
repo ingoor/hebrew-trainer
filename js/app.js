@@ -266,6 +266,11 @@ const Settings = (() => {
     return row(label, h('span', { className: 'range' }, i, out), note);
   }
   const group = (title, ...kids) => h('details', { className: 'group' }, mk('summary', null, title), ...kids);
+  /* How many sounds are stored, and a button to delete them */
+  function soundsRow() {
+    const n = mk('span', 'muted', '…'), del = button('Delete', async () => { await Sounds.clear(); count(); }, 'small'), count = () => Sounds.count().then(c => { n.textContent = String(c); del.disabled = !c; });
+    count(); return row('Stored Gemini sounds', h('span', { className: 'row' }, n, del));
+  }
   function render() {
     const open = new Set([...$('setBody').querySelectorAll('details[open]>summary')].map(s => s.textContent)), voices = Voices.hebrew();
     $('setBody').replaceChildren(
@@ -276,6 +281,9 @@ const Settings = (() => {
         check('showTimer', 'Show the clock'), check('showStats', 'Show accuracy, speed and the page Statistics'), check('showProgress', 'Show streak, goal and the page Progress')),
       group('Words and speech', check('showMeaning', 'Show the meaning of a finished word', 'Type and Write'), check('onlineTranslate', 'Translate online', 'For words, the sentences they stand in, and the titles in the list of last texts. They are sent to Google or MyMemory.'),
         row('Voice', voices.length ? sel(settings.voiceURI, [['', 'Automatic'], ...voices.map(v => [v.voiceURI, v.name])], v => { settings.voiceURI = v; changed(); Speech.say('שלום'); }) : mk('span', 'muted', 'No Hebrew voice on this device'), voices.length ? '' : 'Install Hebrew in the text-to-speech settings of the device.'),
+        check('voiceVowels', 'Find the vowels for the voice', 'The sentences of your texts and the words of your vocabulary are sent to Dicta, a free Israeli service. The text on the screen stays the same.'),
+        check('geminiVoice', 'Read with a Gemini voice', 'Needs your free key. Words of your vocabulary come first, then other words and sentences you play. They are sent to Google. A few new sounds are made each day and stored on this device; the voice of the device reads the rest.'),
+        soundsRow(),
         range('rate', 'Speech speed', '×', 0.1), row('Test', button('Listen', () => Speech.say('שלום, מה שלומך היום?'), 'small')), check('sayWord', 'Say each finished word', 'Type and Write'), check('sayFirst', 'Say each word before you type or write it')),
       group('Reading', check('hover', 'Show the meaning while pointing at a word', 'With a mouse')),
       group('Texts by Gemini', mk('p', 'muted', 'Suggested texts use words from your vocabulary, the ones to review first.'), range('genWords', 'Length', ' words', 10), choice('genLevel', 'Difficulty', [['child', 'Child'], ['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']]), check('genNikud', 'Vowel marks'),
@@ -300,7 +308,7 @@ const Settings = (() => {
       group('About', mk('p', null, `Hebrew Trainer ${APP_VERSION}, a prototype that joins the Hebrew Reader, Typing Trainer and Writing Trainer.`),
         mk('p', 'whats-new', `New in this version: ${CHANGES[0].short}`),
         group('Change Log', ...CHANGES.slice(0, 10).map(c => h('section', { className: 'change' }, mk('h3', null, c.v), h('ul', {}, c.all.map(t => mk('li', null, t)))))),
-        mk('p', 'muted', 'Cursive letter shapes: based on the font Ktav Yad CLM by Maxim Iorsh, Culmus project (GNU GPL 2); stroke order after the chart of Behrman House. Letter check: based on the $P point-cloud recognizer by Vatavu, Anthony and Wobbrock.')));
+        mk('p', 'muted', 'Cursive letter shapes: based on the font Ktav Yad CLM by Maxim Iorsh, Culmus project (GNU GPL 2); stroke order after the chart of Behrman House. Letter check: based on the $P point-cloud recognizer by Vatavu, Anthony and Wobbrock. Vowel marks for the voice: Nakdan by Dicta.')));
     for (const d of $('setBody').querySelectorAll('details')) d.open = open.has(d.firstChild.textContent);
     if (!open.size) $('setBody').querySelector('details').open = true;
   }
@@ -347,6 +355,7 @@ async function copyIn(asked) {
 }
 async function wipe() {
   if (!await ask('Delete everything?', ['All texts, words, statistics and settings of this app in this browser are deleted. This cannot be undone. The older apps are not affected.' + (Sync.on ? ' This device is disconnected from sync first. The sheet and your other devices keep everything.' : '')], 'Delete everything')) return;
+  await Promise.all(['vowels', 'sounds'].map(VoiceStore.clear));
   Store.replace(blank());
 }
 $('fileIn').addEventListener('change', async e => {
@@ -481,6 +490,6 @@ function chooseLook() {
   if (hasSpeech) { Voices.hebrew(); try { speechSynthesis.addEventListener('voiceschanged', () => { Voices.hebrew(); if ($('setDlg').open) Settings.render(); }); } catch (_) { /* ignore */ } }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if (!Look.get('look')) { await chooseLook(); await copyIn(false); }
-  Guide.fromLink();
+  Guide.fromLink(); Sounds.kick();
   if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(e => console.warn('No offline copy', e));
 })();

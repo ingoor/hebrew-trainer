@@ -2,6 +2,12 @@
 /* What changed, for Settings › About. Every release adds an entry at the top: v = APP_VERSION, short = one line below the version,
    all = every change, for the Change Log. About shows the first 10; older entries can be deleted here. */
 const CHANGES = [
+  { v: '0.4.15', short: 'Better pronunciation, with a Gemini voice for your words.', all: [
+    'The voice gets the vowel marks of a word, found from its sentence by Dicta. The text on the screen stays the same.',
+    'With a Gemini key, words are read by a Gemini voice. Your vocabulary comes first; a few new sounds are made each day and stored on the device, also for use offline.',
+    'Until a word has its sound, the voice of the device reads it.',
+    '“Wrong pronunciation” at a tapped word removes its Gemini sound.',
+    'Settings › Words and speech switches both off.'] },
   { v: '0.4.14', short: 'Texts by Gemini: a turning arrow and what is happening.', all: [
     'While Gemini writes a text, an arrow turns and a line says what is happening: waiting, preparing, or the number of words written.',
     'When a model is busy or has no free allowance left, the line says so and names the model that is asked next.',

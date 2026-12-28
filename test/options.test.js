@@ -32,7 +32,7 @@ run('typing options and settings', async ({ page, ok }) => {
   await set({ goalType: 'texts', goalTexts: 2 }); await p.evaluate(() => showChip()); ok('goal in texts', /\/2 texts/.test(await p.innerText('#chip')), await p.innerText('#chip'));
   /* every setting has a control, and the dialog keeps its groups open */
   await p.click('#setBtn'); await p.evaluate(() => document.querySelectorAll('#setBody details').forEach(d => { d.open = true; })); await p.selectOption('#setBody select:has(option[value=texts]):has(option[value=minutes])', 'minutes'); ok('the goal field follows its unit', /min/.test(await p.evaluate(() => [...document.querySelectorAll('#setBody .set')].find(e => e.textContent.startsWith('Daily goal') && e.querySelector('output')).textContent)) && await p.evaluate(() => document.querySelectorAll('#setBody details[open]').length) > 5);
-  await p.click('#setBody >> text=Listen'); ok('voice test', (await p.evaluate(() => spoken.join())).includes('מה שלומך'));
+  await p.click('#setBody >> text=Listen'); await p.waitForTimeout(100); ok('voice test', (await p.evaluate(() => spoken.join())).includes('מה שלומך'));
   /* what is new, and the Change Log */
   await p.evaluate(() => { document.querySelectorAll('#setBody details').forEach(d => { d.open = /^About/.test(d.firstChild.textContent); }); });
   ok('the newest entry is this version', await p.evaluate(() => CHANGES[0].v === APP_VERSION)); ok('sw.js has the same version', require('fs').readFileSync(__dirname + '/../sw.js', 'utf8').includes(`VERSION = '${await p.evaluate(() => APP_VERSION)}'`));

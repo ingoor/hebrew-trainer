@@ -16,7 +16,7 @@ const Review = (() => {
       return [pick('Didn’t know', 0), pick('Knew it', 2), pick('By heart: archive', 'archive')];
     }
     const acts = h('span', { className: 'row wrap rv-acts' }, choices());
-    li.append(h('button', { type: 'button', className: 'v-main', title: 'Listen', onclick: () => Speech.say(v.word) }, h('span', { className: 'v-he', lang: 'he', dir: 'rtl' }, shown)), meaning, acts);
+    li.append(h('button', { type: 'button', className: 'v-main', title: 'Listen', onclick: () => Vocab.say(v) }, h('span', { className: 'v-he', lang: 'he', dir: 'rtl' }, shown)), meaning, acts);
     return li;
   }
   function wordList(words) {
