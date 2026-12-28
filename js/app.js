@@ -298,6 +298,8 @@ const Settings = (() => {
         check('remember', 'Remember the settings', 'Off: every start uses the standard settings.'),
         h('div', { className: 'row wrap' }, button('Standard settings', () => reset('settings')), button('Delete the letter statistics…', () => reset('letters')), button('Delete ratings and records…', () => reset('progress')))),
       group('About', mk('p', null, `Hebrew Trainer ${APP_VERSION}, a prototype that joins the Hebrew Reader, Typing Trainer and Writing Trainer.`),
+        mk('p', 'whats-new', `New in this version: ${CHANGES[0].short}`),
+        group('Change Log', ...CHANGES.slice(0, 10).map(c => h('section', { className: 'change' }, mk('h3', null, c.v), h('ul', {}, c.all.map(t => mk('li', null, t)))))),
         mk('p', 'muted', 'Cursive letter shapes: based on the font Ktav Yad CLM by Maxim Iorsh, Culmus project (GNU GPL 2); stroke order after the chart of Behrman House. Letter check: based on the $P point-cloud recognizer by Vatavu, Anthony and Wobbrock.')));
     for (const d of $('setBody').querySelectorAll('details')) d.open = open.has(d.firstChild.textContent);
     if (!open.size) $('setBody').querySelector('details').open = true;

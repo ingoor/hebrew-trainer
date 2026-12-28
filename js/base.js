@@ -1,6 +1,6 @@
 'use strict';
 /* Small helpers used everywhere. All files share one global scope and are loaded in the order given in index.html. */
-const APP_VERSION = '0.4.10';                 // keep it the same as VERSION in sw.js
+const APP_VERSION = '0.4.11';                 // keep it the same as VERSION in sw.js
 const $ = id => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
