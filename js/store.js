@@ -61,6 +61,7 @@ const blank = () => ({
   badges: {},        // { id: when earned }
   tr: {},            // online translations: { word: { e, p, pos, alt, terms, base } }
   gone: {},          // deleted words: { k: ms }
+  goneTexts: {},     // texts that were removed from the list: { id: ms }
   wiped: {},         // when statistics were deleted: { 'type.letters': ms, 'type.progress': ms, ... }
   genTitles: [],     // titles of the last texts from Gemini, so that new ones differ
   sync: null,        // see js/sync.js; null without sync
@@ -137,7 +138,7 @@ const Store = (() => {
     locked = true;
     location.reload();
   }
-  return { load, save, flush, replace, doc };
+  return { load, save, flush, replace, doc, get stale() { return stale || locked; } };
 })();
 let settings = data.settings;
 const saveSettings = () => Store.save('settings');
@@ -153,7 +154,7 @@ const Backup = {
   async save() {
     const { sync, ...rest } = data, docs = {};
     for (const x of data.texts) { const d = x.kind && await Store.doc.get(x.id); if (d && typeof d.html === 'string') docs[x.id] = d; }
-    download(`hebrew-trainer-backup-${dayKey()}.json`, JSON.stringify({ app: 'hebrew-trainer', version: 2, exported: new Date().toISOString(), data: rest, docs }, (k, v) => (k === 'z' ? undefined : v)));
+    download(`hebrew-trainer-backup-${dayKey()}.json`, JSON.stringify({ app: 'hebrew-trainer', version: 2, dev: Sync.dev(), exported: new Date().toISOString(), data: rest, docs }, (k, v) => (k === 'z' ? undefined : v)));
   },
   /* Returns the data of a backup file, or null when the file is something else. Everything is checked, because a file can hold anything. */
   read(text) {
@@ -164,10 +165,17 @@ const Backup = {
     d.texts = list(x.texts, Texts.valid);
     d.vocab = list(x.vocab, Vocab.valid);
     d.time = list(x.time, e => e.t > 0 && e.ms >= 0);
-    for (const k of ['answers', 'oldAnswers', 'others', 'badges', 'tr', 'wiped', 'gone']) if (obj(x[k])) d[k] = x[k];
+    for (const k of ['answers', 'oldAnswers', 'others', 'badges', 'tr', 'wiped', 'gone', 'goneTexts']) if (obj(x[k])) d[k] = x[k];
     if (Array.isArray(x.genTitles)) d.genTitles = x.genTitles.filter(t => typeof t === 'string').slice(0, 20);
     d.docs = obj(o.docs) ? Object.entries(o.docs).filter(([id, v]) => obj(v) && typeof v.html === 'string' && d.texts.some(t => t.id === id)) : [];
     for (const k of Object.keys(SKILLS)) d['skill:' + k] = cleanSkill(x['skill:' + k]);
+    /* From another device: its answers per day stay its own, so that sync does not count them twice */
+    const me = Sync.dev(), from = o.dev;
+    if (typeof from === 'string' && /^[\w-]{1,40}$/.test(from) && from !== me) {
+      const own = d.answers; d.answers = {};
+      for (const [day, who] of Object.entries(d.others)) if (obj(who) && obj(who[me])) { d.answers[day] = who[me]; delete who[me]; }
+      for (const [day, a] of Object.entries(own)) (d.others[day] = obj(d.others[day]) ? d.others[day] : {})[from] = a;
+    }
     return d;
   }
 };

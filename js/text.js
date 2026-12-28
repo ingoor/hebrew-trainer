@@ -73,7 +73,7 @@ const Texts = (() => {
   const MAX = 20;
   const SOURCES = { own: 'Own text', suggest: 'Suggested', alpha: 'Alphabet', example: 'Example', web: 'Web page', gemini: 'Written by Gemini', book: 'Book' };
   const isBook = x => !!x && (x.kind === 'epub' || x.kind === 'pdf');
-  const valid = x => !!x && typeof x === 'object' && typeof x.id === 'string' && x.t > 0 && !!x.place && typeof x.place === 'object' && (isBook(x) ? x.n > 0 : typeof x.text === 'string' && !!x.text.trim());
+  const valid = x => !!x && typeof x === 'object' && typeof x.id === 'string' && x.t > 0 && !!x.place && typeof x.place === 'object' && (isBook(x) ? x.n > 0 : (typeof x.text === 'string' && !!x.text.trim()) || x.away === 1);
   /* The same text always gets the same id (cyrb53), so that it is one entry however it was opened. */
   function idOf(x) {
     let a = 0xdeadbeef, b = 0x41c6ce57;
@@ -127,6 +127,6 @@ const Texts = (() => {
     return x;
   }
   function touch(x) { x.t = Date.now(); trim(); Store.save('texts'); }
-  function remove(id) { data.texts = data.texts.filter(x => x.id !== id); Store.doc.del(id); Store.save('texts'); }
+  function remove(id) { data.texts = data.texts.filter(x => x.id !== id); data.goneTexts[id] = Date.now(); Store.doc.del(id); Store.save('texts', 'goneTexts'); }
   return { valid, idOf, find, add, put, place, touch, remove, titleOf, trim, bodyOf, isBook, SOURCES };
 })();

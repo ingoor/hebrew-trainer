@@ -85,6 +85,8 @@ const makeSheet = H => {
       if (r.width / sc < 420) sc = r.width / 420;
       const tallest = Math.max(...pack(r.width / sc).map(x => x.h), 0);   // one row must always fit
       if (tallest && tallest * sc > r.height - 2 * PAD * sc) sc = r.height / (tallest + 2 * PAD);
+      const two = r.height / (2 * tallest + ROW_GAP + 2 * PAD);          // room for two rows, as long as they stay large enough to write in
+      if (two < sc && tallest * two > 130) sc = two;
       sc *= settings.writeSize / 100;
       P = paginate(pack(r.width / sc), r.height / sc);
     }

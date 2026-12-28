@@ -197,7 +197,7 @@ form.row input { flex: 1 1 150px; } .v-tools input { flex: 1 1 180px; }
 #loading .card { width: min(340px, 90%); display: grid; gap: 10px; text-align: center; } #loading.open-end .meter { display: none; }
 #dropHere { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--soft); border: 4px dashed var(--acc); pointer-events: none; font-size: 22px; }
 #hoverTip, #wordTip { position: fixed; z-index: 19; max-width: min(320px, calc(100vw - 16px)); background: var(--ink); color: var(--paper); border-radius: 6px; padding: 4px 10px; font: 600 16px/1.35 var(--ui); pointer-events: none; }
-#typeView { position: relative; } #wordTip { position: absolute; display: flex; gap: 8px; } #hoverTip[hidden], #wordTip[hidden] { display: none; } #wordTip .ml-pron { font-weight: 400; }
+#wordTip { position: absolute; display: flex; gap: 8px; } #hoverTip[hidden], #wordTip[hidden] { display: none; } #wordTip .ml-pron { font-weight: 400; }
 #urlForm { margin-top: 14px; display: grid; gap: 6px; } #urlIn { flex: 1; }
 #tocForm { margin-bottom: 10px; } input[type="number"], input[type="password"] { min-height: var(--tap); background: var(--paper); border: var(--b) solid var(--strong); border-radius: var(--r); padding: 6px 10px; min-width: 0; max-width: 100%; } input[type="number"] { width: 92px; }
 #tocList { list-style: none; margin: 0; padding: 0; } .btn.toc { width: 100%; min-height: 46px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; justify-content: flex-start; white-space: normal; text-align: start; font-size: 17px; } .btn.toc.sub { padding-inline-start: 34px; } .btn.toc.cur { font-weight: 700; background: var(--soft); text-decoration: underline; }
@@ -232,7 +232,8 @@ textarea { width: 100%; resize: vertical; }
 #syncBtn[data-sync="busy"]::after { background: var(--bar); border-color: var(--acc); } #syncBtn[data-sync="error"]::after { content: "!"; width: auto; height: auto; padding: 0 5px; border: 0; background: var(--bad); color: var(--on-bad); font: 700 13px/17px var(--ui); }
 
 @media (max-width: 640px) {
-  .controls .tools { flex-wrap: wrap; justify-content: center; } .edit-f, .gen-row { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fc-he { font-size: 38px; }
+  .controls { position: relative; } #zoomBtn { position: absolute; right: 8px; top: 4px; }
+  .controls .tools { flex-wrap: wrap; justify-content: center; } .size-set { display: none; } .fc { min-height: 170px; } .controls .tools .btn, .controls .tools select { padding-inline: 7px; font-size: 15px; } .controls .tools { gap: 4px; } .edit-f, .gen-row { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fc-he { font-size: 38px; }
 }
 
 @media (max-width: 1080px) { header { flex-wrap: wrap; } .head-icons { order: 0; margin-left: auto; } #tabs { order: 5; margin: 0; } }
@@ -250,10 +251,11 @@ textarea { width: 100%; resize: vertical; }
 @media (min-width: 641px) {
   .tops, .foot { flex-direction: row; } .tops > *, .foot > *, .tops #writeOrig, .foot #result { flex: 1 1 0; min-width: 0; } .tops > * { height: auto; max-height: calc(var(--fs) * 3 + 20px); }
 }
+@media (max-width: 880px) and (min-height: 521px) { .controls { flex-wrap: wrap; row-gap: 0; } }
 @media (max-height: 760px) and (min-width: 521px) { .key { height: clamp(34px, 5cqw, 44px); } }
 /* A phone lying on its side: text and model on one side, the pad over the whole height on the other */
 @media (max-height: 520px) {
-  :root:root:root { --tap: 36px; } #themeBtn, #fullBtn { display: none; } .docbar, .controls { padding-block: 0; } .controls { flex-wrap: nowrap; } .view { gap: 4px; padding-bottom: 4px; } .fc { min-height: 120px; }
+  :root:root:root { --tap: 36px; } #themeBtn, #fullBtn { display: none; } .docbar, .controls { padding-block: 0; } .controls { flex-wrap: nowrap; } .size-set { display: none; } .controls .tools { gap: 4px; } .controls .tools .btn, .controls .tools select { padding-inline: 7px; font-size: 15px; } .view { gap: 4px; padding-bottom: 4px; } .fc { min-height: 120px; }
   .written, .view .meaning { display: none; }
   #writeView { display: grid; grid-template: auto minmax(0, 1fr) 36px / minmax(0, 2fr) minmax(0, 3fr); gap: 4px 10px; } #writeView.pad-left { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
   .work { display: contents; } .tops, .model-panel, .foot { grid-column: 1; } .model-panel { grid-row: 2; } .foot { grid-row: 3; } .panel:not(.model-panel) { grid-column: 2; grid-row: 1 / 4; } .pad-left .tops, .pad-left .model-panel, .pad-left .foot { grid-column: 2; } .pad-left .panel:not(.model-panel) { grid-column: 1; }

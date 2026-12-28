@@ -48,6 +48,13 @@ const App = {
   async enter(from, sec, d = 1) {
     const my = ++this.turn, x = this.text, mode = this.mode;
     this.busy = false; this.classes();
+    if (x.away && !Texts.isBook(x)) {                 // on another synced device
+      this.busy = true; Loading.show('Getting it from your other device…'); this.showPosition();
+      let err = null; try { await Sync.fetchDoc(x); } catch (e) { err = e; }
+      if (my !== this.turn) return;
+      this.busy = false; Loading.hide();
+      if (x.away) { this.failed(err ? messageOf(err, 'This text could not be fetched') : 'This text is only on your other device. Open the app there once, so that it is sent.', () => this.openText(x)); return; }
+    }
     if (mode === 'read' || !Texts.isBook(x)) { const p = MODES[mode].open(x, from, sec); this.showPosition(); this.paintClock(); return p; }
     this.busy = true; this.showPosition();
     const own = x.sec && x.sec[mode], want = sec != null ? sec : own != null ? own : (x.sec && x.sec.read) || 0;
@@ -174,7 +181,7 @@ function openTexts() {
 const kindOf = x => ({ epub: 'EPUB book', pdf: 'PDF' }[x.kind] || Texts.SOURCES[x.src] || 'Own text');
 function placeOf(x) {
   if (Texts.isBook(x)) return `${x.kind === 'pdf' ? 'page' : 'section'} ${((x.sec && x.sec.read) || 0) + 1} of ${x.n}`;
-  return x.front ? 'headlines' : plural(countWords(x.text), 'word');
+  return x.front ? 'headlines' : !x.text ? '' : plural(countWords(x.text), 'word');
 }
 function drawTexts() {
   $('textList').replaceChildren(...data.texts.map(x => {
@@ -316,7 +323,7 @@ async function copyIn(asked) {
   hint('Copied. The older apps were not changed.');
 }
 async function wipe() {
-  if (!await ask('Delete everything?', ['All texts, words, statistics and settings of this app in this browser are deleted. This cannot be undone. The older apps are not affected.'], 'Delete everything')) return;
+  if (!await ask('Delete everything?', ['All texts, words, statistics and settings of this app in this browser are deleted. This cannot be undone. The older apps are not affected.' + (Sync.on ? ' This device is disconnected from sync first. The sheet and your other devices keep everything.' : '')], 'Delete everything')) return;
   Store.replace(blank());
 }
 $('fileIn').addEventListener('change', async e => {
@@ -325,7 +332,7 @@ $('fileIn').addEventListener('change', async e => {
   const d = Backup.read(await file.text());
   if (!d) { ask('Not a backup', ['This file is not a backup of Hebrew Trainer. Nothing was changed.'], '', 'Close'); return; }
   const n = Object.keys(SKILLS).reduce((a, s) => a + d['skill:' + s].progress.length, 0);
-  if (await ask('Restore this backup?', [`It has ${plural(d.texts.length, 'text')}, ${plural(d.vocab.length, 'word')} and ${plural(n, 'letter session')}. It replaces everything that is in this app now.`], 'Restore')) Store.replace(d);
+  if (await ask('Restore this backup?', [`It has ${plural(d.texts.length, 'text')}, ${plural(d.vocab.length, 'word')} and ${plural(n, 'letter session')}. It replaces everything that is in this app now.` + (Sync.on ? ' This device is disconnected from sync. When you connect it again, later changes in the sheet count.' : '')], 'Restore')) Store.replace(d);
 });
 
 /* ---------- landscape and full screen ---------- */
