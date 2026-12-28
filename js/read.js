@@ -26,7 +26,7 @@ const ReadMode = (() => {
     } else if (Texts.isBook(x) && !secs.some(s => s.i === secOf())) { await show(secOf(), x.place.read || 0); if (my !== token) return; }
     if (App.mode !== 'read') return;
     mark(); startRun(); clearInterval(timer);
-    requestAnimationFrame(() => { if (my !== token) return; scrollTo(secOf(), x.place.read || 0); first = firstVisible(); start = first; App.showPosition(); fill(); });
+    requestAnimationFrame(() => { if (my !== token) return; if (x.f != null) { const s = secs.find(s => s.i === secOf()); x.place.read = Math.floor(x.f * (s ? s.el.querySelectorAll('.w').length : 0)); delete x.f; Store.save('texts'); } scrollTo(secOf(), x.place.read || 0); first = firstVisible(); start = first; App.showPosition(); fill(); });
     timer = setInterval(tick, 2000);
   }
   const secOf = () => (Texts.isBook(x) && x.sec && x.sec.read) || 0;

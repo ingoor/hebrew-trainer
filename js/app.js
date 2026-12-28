@@ -302,13 +302,16 @@ function ask(title, kids, yes, no = 'Cancel') {
 }
 async function copyIn(asked) {
   if (!OldApps.any()) { if (asked) await ask('Nothing to copy', ['No data of the older apps was found in this browser. Open this page in the browser where you use them, on the same device.'], '', 'Close'); return; }
-  const f = await OldApps.read(), rows = OldApps.preview(f), fresh = rows.some(r => r[2]);
+  const f = await OldApps.read(), rows = OldApps.preview(f), fresh = rows.some(r => r[2]), n = Object.keys(f.settings).length, set = h('input', { type: 'checkbox' });
   const ok = await ask('Copy from the older apps', [
     rows.length ? h('table', { className: 'tbl' }, h('tr', {}, ['Found', 'In total', 'New here'].map(x => mk('th', null, x))), rows.map(r => h('tr', {}, r.map(v => mk('td', null, String(v)))))) : 'The older apps have no data to copy.',
-    fresh ? 'The older apps keep their data and work as before.' : rows.length ? 'Everything is here already. Copying again only refreshes it.' : ''], rows.length ? 'Copy' : '', rows.length ? 'Not now' : 'Close');
+    f.away && `${plural(f.away, 'text')} of the Hebrew Reader cannot be copied, because the content is on another device.`,
+    n && h('label', { className: 'tick' }, set, `Take over my settings as well (${n} differ)`),
+    fresh ? 'The older apps keep their data and work as before.' : rows.length ? 'Everything is here already. Copying again only refreshes it.' : ''].filter(Boolean), rows.length || n ? 'Copy' : '', rows.length ? 'Not now' : 'Close');
   if (!ok) return;
-  OldApps.apply(f); await Store.flush();
-  ReadMode.mark(); Progress.check(); showChip();
+  await OldApps.apply(f, set.checked); await Store.flush();
+  if (set.checked) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); Settings.changed(); MODES[App.mode].refresh(); }
+  ReadMode.mark(); Vocab.badge(); Progress.check(); showChip();
   if (App.tab !== 'practice') App.showTab(App.tab);
   hint('Copied. The older apps were not changed.');
 }
