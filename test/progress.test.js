@@ -18,14 +18,14 @@ run('progress, flashcards, backup, offline', async ({ page, ok, browser }) => {
   /* Vocabulary and flashcards */
   await p.click('#tabs [data-tab=vocab]'); for (const x of ['שלום', 'בית', 'ילד']) { await p.fill('#vocabBox form input >> nth=0', x); await p.click('#vocabBox button[type=submit]'); await p.waitForTimeout(60); }
   ok('words added by hand get a meaning', await p.evaluate(() => data.vocab.length === 3 && data.vocab.every(v => v.tr))); await p.fill('#vocabBox form input >> nth=0', 'בית'); await p.click('#vocabBox button[type=submit]'); ok('no doubles', await p.evaluate(() => data.vocab.length) === 3);
-  await p.click('#vocabBox button >> text=Start flashcards'); ok('a card', await p.isVisible('.fc'));
+  await p.click('#vocabBox .ex >> text=Flashcards'); ok('a card', await p.isVisible('.fc'));
   await p.keyboard.press(' '); await p.keyboard.press('4'); let v = await p.evaluate(() => data.vocab[0].s); ok('Easy: again in 4 days', v && v.st === 1 && v.i === 4, v);
-  await p.click('text=Undo'); ok('Undo', await p.evaluate(() => !data.vocab[0].s && data.answers[dayKey()].n === 0)); 
+  await p.click('text=Undo'); ok('Undo', await p.evaluate(() => !data.vocab[0].s && !data.answers[dayKey()])); 
   for (let i = 0; i < 30 && await p.isVisible('.fc'); i++) { await p.keyboard.press(' '); await p.keyboard.press(i === 1 ? '1' : '3'); }
   ok('round finished', (await p.innerText('#vocabBox')).includes('Round finished')); v = await p.evaluate(() => [data.vocab.map(v => v.s.st), data.answers[dayKey()], data.time.filter(t => t.kind === 'cards').length]); ok('all words learned today, answers and time are kept', v[0].join() === '1,1,1' && v[1].n === 7 && v[1].nw === 3 && v[2] === 1, v);
   await p.click('text=Back to the list'); ok('nothing is due now', (await p.innerText('#vocabBox')).includes('Nothing is due'));
   await p.fill('#vocabBox [type=search]', 'house'); ok('search by meaning', await p.locator('.v-row').count() === 1); await p.click('.v-row >> text=Archive'); ok('archive', await p.evaluate(() => Vocab.find('בית').archived)); await p.fill('#vocabBox [type=search]', '');
-  await p.click('.v-row >> nth=0 >> text=Edit'); await p.fill('.v-row input >> nth=0', 'changed'); await p.keyboard.press('Enter'); ok('edit', await p.evaluate(() => data.vocab.some(v => v.tr === 'changed')));
+  await p.click('.v-row >> nth=0 >> text=Edit'); await p.fill('.v-row input[aria-label=Meaning]', 'changed'); await p.keyboard.press('Enter'); ok('edit', await p.evaluate(() => data.vocab.some(v => v.tr === 'changed')));
   await p.click('.v-row >> nth=0 >> text=Delete'); ok('delete', await p.evaluate(() => data.vocab.length) === 2); await p.click('#status >> text=Undo'); ok('undo delete', await p.evaluate(() => data.vocab.length) === 3);
   /* due words appear in suggested texts */
   await p.evaluate(() => { data.vocab.find(v => !v.archived).s.d = 1; }); ok('due words are in suggested texts', await p.evaluate(() => { const s = suggestText('type'); return s.vocab === 1 && s.text.split(' ').includes(data.vocab.find(v => !v.archived).k); }));

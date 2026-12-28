@@ -22,6 +22,10 @@
 </head>
 <body>
 <svg class="sprite" aria-hidden="true">
+  <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M7 10h6"/><path d="M10 7v6"/><path d="M21 21l-6 -6"/></symbol>
+  <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M7 10h6"/><path d="M21 21l-6 -6"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6.7 18c-2.6 0-4.7-2-4.7-4.5s2.1-4.5 4.7-4.5c.4-1.8 1.8-3.2 3.7-3.8 1.9-.6 4-.2 5.5 1 1.5 1.1 2.2 2.9 1.8 4.7h1a3.5 3.5 0 0 1 0 7z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><circle cx="12" cy="12" r="3"/></symbol>
   <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.500M12 19.500v1.500M3 12h1.500M19.500 12h1.500M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M5.600 18.400l1.100 -1.100M17.300 6.700l1.100 -1.100"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3h.4a7.500 7.500 0 0 0 7.900 12.500a9 9 0 1 1 -8.300 -12.500z"/></symbol>
@@ -49,13 +53,14 @@
     <button type="button" data-mode="read">Read</button><button type="button" data-mode="type">Type</button><button type="button" data-mode="write">Write</button>
   </div>
   <span class="head-icons">
+    <button type="button" class="icon-btn" id="syncBtn" hidden><svg class="ico" aria-hidden="true"><use href="#i-cloud"/></svg></button>
     <button type="button" class="icon-btn" id="themeBtn"></button>
     <button type="button" class="icon-btn" id="rotateBtn" title="Landscape" aria-label="Landscape" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-rotate"/></svg></button>
     <button type="button" class="icon-btn" id="fullBtn" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-full"/></svg></button>
     <button type="button" class="icon-btn" id="setBtn" title="Settings" aria-label="Settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg></button>
   </span>
   <nav id="tabs" aria-label="Pages">
-    <button type="button" data-tab="practice">Practice</button><button type="button" data-tab="vocab">Vocabulary</button><button type="button" data-tab="stats">Statistics</button><button type="button" data-tab="progress">Progress</button>
+    <button type="button" data-tab="practice">Practice</button><button type="button" data-tab="vocab">Vocabulary <span id="dueBadge" title="Words to review now" hidden></span></button><button type="button" data-tab="stats">Statistics</button><button type="button" data-tab="progress">Progress</button>
   </nav>
 </header>
 
@@ -66,17 +71,18 @@
       <button type="button" id="chip"></button>
       <button type="button" id="docTitle" dir="auto" title="Choose another text"></button>
       <span class="sizes"><button type="button" class="icon-btn" data-size="-2" title="Smaller text" aria-label="Smaller text">A−</button><button type="button" class="icon-btn" data-size="2" title="Larger text" aria-label="Larger text">A+</button></span>
-      <span class="pos"><button type="button" class="icon-btn" id="prevBtn" title="Back" aria-label="Back">‹</button><span id="posText" aria-live="off"></span><button type="button" class="icon-btn" id="nextBtn" title="Next" aria-label="Next">›</button></span>
+      <span class="pos"><button type="button" class="icon-btn" id="prevBtn" title="Back" aria-label="Back">‹</button><button type="button" id="posText" disabled></button><button type="button" class="icon-btn" id="nextBtn" title="Next" aria-label="Next">›</button></span>
     </div>
 
     <div class="stagebox">
-      <div id="readView" class="view"><div id="reader" lang="he" dir="rtl" tabindex="0" aria-label="Text"></div></div>
+      <div id="readView" class="view"><div id="readBar"><i id="readLine"></i></div><div id="reader" lang="he" dir="rtl" tabindex="0" aria-label="Text"></div></div>
 
       <div id="typeView" class="view" hidden>
         <div id="typeOrig" class="field orig" lang="he" dir="rtl"></div>
         <div id="typed" class="field typed" lang="he" dir="rtl"></div>
         <div id="typeMeaning" class="meaning" aria-live="polite"></div>
-        <div id="kbWrap"><div id="kb" class="kb" aria-label="Keyboard"></div></div>
+        <div id="kbWrap"><div id="kbStage"><div id="kb" class="kb" aria-label="Keyboard"></div><svg id="handsSvg" aria-hidden="true"></svg></div></div>
+        <div id="wordTip" hidden></div>
       </div>
 
       <div id="writeView" class="view" hidden>
@@ -95,12 +101,15 @@
               <button type="button" class="icon-btn" id="clearPadBtn" title="Clear" aria-label="Clear"><svg class="ico" aria-hidden="true"><use href="#i-eraser"/></svg></button>
               <button type="button" class="btn small primary" id="checkBtn">Check</button>
             </div>
-            <div class="stage"><div class="pad-frame" id="padFrame"><svg id="padSvg" preserveAspectRatio="none" aria-hidden="true"></svg><canvas id="padInk" aria-label="Writing pad"></canvas></div></div>
+            <div class="stage" id="padStage"><div class="pad-frame" id="padFrame"><svg id="padSvg" preserveAspectRatio="none" aria-hidden="true"></svg><canvas id="padInk" aria-label="Writing pad"></canvas></div></div>
+            <div class="stage sheet-stage" id="sheetStage" hidden><div id="sheet"><svg id="sheetSvg" aria-hidden="true"></svg><canvas id="sheetInk" aria-label="One box for each letter"></canvas><div id="sheetBtns"></div></div></div>
+            <div id="pageNav" hidden><button type="button" class="btn small" id="pageBack">‹ Back</button><span id="pageInfo"></span><button type="button" class="btn small" id="pageNext">Next ›</button></div>
           </div>
         </div>
         <div class="foot"><div id="result" aria-live="polite"></div><div id="writeMeaning" class="meaning" aria-live="polite"></div></div>
       </div>
 
+      <div id="loading" role="status" hidden><div class="card"><div id="loadLabel"></div><div class="meter"><i id="loadBar"></i></div></div></div>
       <div id="cardWrap" hidden><div id="cardIn" class="card center" role="status"></div></div>
     </div>
 
@@ -109,9 +118,13 @@
       <button type="button" class="icon-btn" id="pauseBtn" title="Pause (Esc)" aria-label="Pause"><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg></button>
       <span id="clock">00:00</span><span id="live"></span>
       <span class="tools">
-        <button type="button" class="btn small" id="kbBtn" data-for="type">Keyboard</button><button type="button" class="btn small" id="heatBtn" data-for="type">Weak letters</button>
+        <button type="button" class="btn small" id="copyBtn" data-for="read" aria-pressed="false" title="Selected text and tapped words are only copied (Y)">Copy mode</button>
+        <button type="button" class="btn small" id="kbBtn" data-for="type">Keyboard</button><button type="button" class="btn small" id="handsBtn" data-for="type">Hands</button><button type="button" class="btn small" id="heatBtn" data-for="type">Weak letters</button>
+        <select id="unitSel" data-for="write" aria-label="What to write at a time"><option value="letter">Letter</option><option value="word">Word</option><option value="text">Text</option></select>
         <button type="button" class="btn small" id="modelBtn" data-for="write">How to write</button><button type="button" class="btn small" id="outlineBtn" data-for="write">Outline</button>
         <select id="scriptSel" data-for="write" aria-label="Script"><option value="cursive">Cursive</option><option value="print">Print</option></select>
+        <span class="size-set" data-for="write"><button type="button" class="icon-btn" id="sizeDownBtn" title="Write smaller" aria-label="Write smaller">−</button><span id="sizeOut"></span><button type="button" class="icon-btn" id="sizeUpBtn" title="Write larger" aria-label="Write larger">+</button></span>
+        <button type="button" class="icon-btn" id="zoomBtn" data-for="write"></button>
       </span>
     </div>
   </section>
@@ -121,18 +134,31 @@
 </main>
 
 <div id="wordPop" hidden></div>
+<div id="hoverTip" hidden></div>
+<div id="dropHere" hidden><div class="card">Drop an EPUB or PDF here</div></div>
 
 <dialog id="textDlg" aria-labelledby="textH">
   <div class="dlg-head"><h2 id="textH">Choose a text</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-  <div class="row wrap"><button type="button" class="btn primary" id="suggestBtn">Suggested text</button><button type="button" class="btn" id="alphaBtn">Alphabet</button></div>
+  <div class="row wrap"><button type="button" class="btn primary" id="suggestBtn">Suggested text</button><button type="button" class="btn" id="alphaBtn">Alphabet</button><button type="button" class="btn" id="openBtn">Open a book (EPUB, PDF)…</button><button type="button" class="btn" id="genBtn">New text by Gemini…</button></div>
+  <form id="urlForm"><label for="urlIn">Web page</label><div class="row"><input type="text" inputmode="url" id="urlIn" placeholder="https://…" autocomplete="off" spellcheck="false"><button type="submit" class="btn">Open</button></div><span id="urlMsg" class="bad" aria-live="polite"></span></form>
   <form id="pasteForm"><label for="pasteIn">Your own text</label><textarea id="pasteIn" rows="4" dir="rtl" lang="he" spellcheck="false"></textarea>
-    <div class="row wrap"><button type="submit" class="btn">Open this text</button><button type="button" class="btn quiet" id="clipBtn">Paste from clipboard</button><span id="pasteMsg" class="bad" aria-live="polite"></span></div></form>
+    <div class="row wrap"><button type="submit" class="btn">Open this text</button><button type="button" class="btn quiet" id="clipBtn">Paste from clipboard</button><button type="button" class="btn quiet" id="clearBtn">Clear</button><span id="pasteMsg" class="bad" aria-live="polite"></span></div></form>
   <h3>Last texts</h3>
   <ul id="textList"></ul>
 </dialog>
 <dialog id="setDlg" aria-labelledby="setH">
   <div class="dlg-head"><h2 id="setH">Settings</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div id="setBody"></div>
+</dialog>
+<dialog id="tocDlg" aria-labelledby="tocH">
+  <div class="dlg-head"><h2 id="tocH">Contents</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <form id="tocForm" class="row"><label for="tocNo" id="tocLabel"></label><input type="number" id="tocNo" min="1"><span id="tocOf" class="muted"></span><button type="submit" class="btn">Go</button></form>
+  <ul id="tocList"></ul>
+</dialog>
+<dialog id="genDlg" aria-labelledby="genH">
+  <div class="dlg-head"><h2 id="genH">New text by Gemini</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <form id="genForm" autocomplete="off"><div id="genBody"></div><p id="genMsg" class="bad" role="alert"></p><p id="genStat" class="muted" role="status"></p>
+    <div class="row wrap"><button type="submit" class="btn primary" id="genGo">Write text</button><button type="button" class="btn quiet" id="genForget">Remove saved key</button></div></form>
 </dialog>
 <dialog id="askDlg"><div id="askBody"></div></dialog>
 <dialog id="lookDlg" aria-labelledby="lookH">
@@ -143,11 +169,12 @@
     <button type="button" data-look="eink"><span class="pv pv-eink" lang="he" aria-hidden="true">שלום</span><b>E-ink</b><span class="muted">Black and white, for a Boox</span></button>
   </div>
 </dialog>
-<input type="file" id="fileIn" accept=".json,application/json" hidden>
+<input type="file" id="fileIn" accept=".json,application/json" hidden><input type="file" id="wordsIn" accept=".json,application/json" hidden><input type="file" id="docIn" accept=".epub,.pdf,application/epub+zip,application/pdf" hidden>
 
 <script defer src="js/base.js"></script>
 <script defer src="js/store.js"></script>
 <script defer src="js/text.js"></script>
+<script defer src="js/docs.js"></script>
 <script defer src="js/dict.js"></script>
 <script defer src="js/hebrew.js"></script>
 <script defer src="js/letters.js"></script>
@@ -157,9 +184,14 @@
 <script defer src="js/progress.js"></script>
 <script defer src="js/read.js"></script>
 <script defer src="js/type.js"></script>
+<script defer src="js/hands.js"></script>
+<script defer src="js/sheet.js"></script>
 <script defer src="js/write.js"></script>
 <script defer src="js/vocab.js"></script>
+<script defer src="js/trainer.js"></script>
+<script defer src="js/gemini.js"></script>
 <script defer src="js/import.js"></script>
+<script defer src="js/sync.js"></script>
 <script defer src="js/app.js"></script>
 </body>
 </html>

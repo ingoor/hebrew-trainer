@@ -179,17 +179,17 @@ const Pad = (() => {
 /* ---------- writing: write, check, accept ---------- */
 const WriteMode = (() => {
   const origEl = $('writeOrig'), written = $('written'), result = $('result'), meaning = meaningLine($('writeMeaning'));
-  let x = null, parts = [], k = 0, m = null, size = 0, script = '';
+  let x = null, src = '', parts = [], k = 0, m = null, size = '', script = '';
+  const multi = () => settings.writeUnit !== 'letter', longest = () => (settings.writeUnit === 'text' ? 60 : settings.writePart), sizeKey = () => settings.writeUnit + longest();
   let pos = 0, ink = [], run = null, wrongWords = new Set(), spans = [];
   let phase = 'write', last = null, wrong = null, checkTimer = 0, nextTimer = 0;      // phase: write | ok (about to move on) | wrong
 
   function open(entry, from) {
     if (script !== settings.script) { script = settings.script; buildLetters(script); m = null; }
-    const again = x === entry && size === settings.writePart && m;
-    if (!again) { x = entry; size = settings.writePart; parts = splitParts(x.text, size); }
-    if (from != null) x.place.write = from;
-    const want = partAt(parts, x.place.write || 0);
-    if (again && want === k && !run.complete) { requestAnimationFrame(() => letter({ quiet: phase !== 'ok', keep: phase !== 'ok' })); paint(); return; }
+    const again = x === entry && src === Texts.bodyOf(entry) && size === sizeKey() && m;
+    if (!again) { x = entry; src = Texts.bodyOf(x); size = sizeKey(); parts = splitParts(src, longest()); }
+    const want = partAt(parts, from != null ? from : x.place.write || 0);
+    if (again && want === k && !run.complete) { requestAnimationFrame(() => { if (multi()) sheet.resume(); else letter({ quiet: phase !== 'ok', keep: phase !== 'ok' }); }); paint(); return; }
     k = want;
     start();
   }
@@ -200,13 +200,28 @@ const WriteMode = (() => {
   function start() {
     m = textModel(parts[k].text);
     pos = 0; ink = []; last = wrong = null; wrongWords = new Set(); run = new Run('write', script);
-    x.place.write = parts[k].from; Store.save('texts');
-    Speech.stopAll(); meaning.clear();
+    Texts.place(x, 'write', parts[k].from, Docs.bodySec(x));
+    Speech.stopAll(); meaning.clear(); sheet.reset();
     renderOrig(); skip(); paint();
-    requestAnimationFrame(() => letter());
+    requestAnimationFrame(() => { if (multi()) sheet.begin(); else letter(); });
     App.showPosition();
   }
-  function leave() { clearTimeout(checkTimer); clearTimeout(nextTimer); Model.stop(); if (run) run.stop(); Speech.stopAll(); }
+  function leave() { clearTimeout(checkTimer); clearTimeout(nextTimer); sheet.stop(); Model.stop(); if (run) run.stop(); Speech.stopAll(); }
+  /* A new word begins: hear it and see its meaning before writing it, both as set */
+  function coming(w) {
+    if (w < 0 || !App.practising) return;
+    if (settings.sayFirst) Speech.word(m.words[w].say);
+    if (settings.writeMeaning === 'reach') meaning.show(m.words[w].say); else meaning.prefetch(m.words[w].say);
+  }
+  function wordDone(w) { if (settings.sayWord) Speech.word(m.words[w].say); if (settings.writeMeaning === 'done') meaning.show(m.words[w].say); }
+  const sheet = makeSheet({
+    get m() { return m; }, get run() { return run; }, get ink() { return ink; }, get pos() { return pos; }, set pos(v) { pos = v; },
+    writable: i => writable(i), skip: () => skip(), paint: () => paint(), say: (...a) => say(...a), modelOn: () => settings.showModelMulti,
+    attempt(i, exp, got, ok) { run.attempt(exp, got, ok); if (!ok && m.wordAt[i] >= 0) wrongWords.add(m.wordAt[i]); App.paintClock(); },
+    flip(i, exp, got, toOk) { run.flip(exp, got, toOk); wrongWords.delete(m.wordAt[i]); },
+    changed() { paint(); if (pos >= m.targets.length) finish(); },
+    wordComing: coming, wordDone
+  });
 
   function renderOrig() {
     origEl.replaceChildren(); spans = [];
@@ -219,9 +234,9 @@ const WriteMode = (() => {
     });
   }
   function paint() {
-    const end = run.complete;
-    spans.forEach((s, i) => { s.classList.toggle('done', i < pos || end); s.classList.toggle('hl', settings.highlightNext && !end && i === pos); });
-    keepVisible(origEl, spans[Math.min(pos, spans.length - 1)]);
+    const end = run.complete, at = multi() ? sheet.focusIndex() : pos, w = m.wordAt[at];
+    spans.forEach((s, i) => { s.classList.toggle('done', i < pos || end); s.classList.toggle('hl', settings.highlightNext && !end && (settings.writeUnit === 'word' && w >= 0 ? m.wordAt[i] === w : i === at)); });
+    keepVisible(origEl, spans[Math.min(at, spans.length - 1)]);
     written.replaceChildren();
     for (let i = 0; i < Math.min(pos, m.targets.length); i++) {
       const c = m.targets[i].ch;
@@ -245,9 +260,9 @@ const WriteMode = (() => {
     Model.show(ch, !o.quiet && settings.autoPlay && settings.showModel);
     if (!ch) { say(run.complete ? null : mk('span', 'muted', 'There are no Hebrew letters to write in this part.')); return; }
     say(mk('span', null, `Write ${LETTER_EN[ch]}`));
-    if (!o.quiet && settings.sayLetter && App.practising) Speech.letter(ch);
     const w = m.wordAt[pos];
-    if (w >= 0 && firstOf(w) === pos) meaning.prefetch(m.words[w].say);
+    if (!o.quiet && w >= 0 && firstOf(w) === pos) coming(w);
+    if (!o.quiet && settings.sayLetter && App.practising) Speech.letter(ch);
   }
   const firstOf = w => { for (let i = m.words[w].start; i < m.words[w].end; i++) if (writable(i)) return i; return -1; };
   const lastOf = w => { for (let i = m.words[w].end - 1; i >= m.words[w].start; i--) if (writable(i)) return i; return -1; };
@@ -299,7 +314,7 @@ const WriteMode = (() => {
     last = { i, ink: ink[i] }; phase = 'ok';
     Pad.show({ compare: null, mark: '✓' });
     const w = m.wordAt[i];
-    if (w >= 0 && lastOf(w) === i) { if (settings.sayWord) Speech.word(m.words[w].say); meaning.show(m.words[w].say); }
+    if (w >= 0 && lastOf(w) === i) wordDone(w);
     if (pos >= m.targets.length) { finish(); return; }
     say(mk('span', 'msg ok', 'Correct!'), note && mk('span', 'muted', note), button('It was wrong', undoLast, 'small'));
     paint();
@@ -330,17 +345,19 @@ const WriteMode = (() => {
     const clean = m.words.filter((_, i) => !wrongWords.has(i)).map(w => w.say);
     say();
     App.partDone('write', { run, k, parts, clean });
-    const next = parts[k + 1];
-    x.place.write = next ? next.from : 0; Store.save('texts');
+    Docs.nextPlace(x, 'write', parts[k + 1]);
     paint();
   }
 
-  $('checkBtn').addEventListener('click', check);
-  $('undoBtn').addEventListener('click', () => { if (phase === 'write') { clearTimeout(checkTimer); Pad.undo(); if (Pad.count()) penUp(); } else if (phase === 'wrong') again(); });
-  $('clearPadBtn').addEventListener('click', () => { if (phase !== 'ok') again(); });
+  $('checkBtn').addEventListener('click', () => { if (multi()) sheet.check(); else check(); });
+  $('undoBtn').addEventListener('click', () => { if (multi()) sheet.undo(); else if (phase === 'write') { clearTimeout(checkTimer); Pad.undo(); if (Pad.count()) penUp(); } else if (phase === 'wrong') again(); });
+  $('clearPadBtn').addEventListener('click', () => { if (multi()) sheet.clear(); else if (phase !== 'ok') again(); });
   $('replayBtn').addEventListener('click', () => Model.play());
   $('undoLetterBtn').addEventListener('click', undoLast);
-  $('modelBtn').addEventListener('click', () => { settings.showModel = !settings.showModel; saveSettings(); refresh(); });
+  $('modelBtn').addEventListener('click', () => { const s = multi() ? 'showModelMulti' : 'showModel'; settings[s] = !settings[s]; saveSettings(); refresh(); });
+  $('unitSel').addEventListener('change', e => { settings.writeUnit = e.target.value; saveSettings(); refresh(); });
+  $('zoomBtn').addEventListener('click', () => { settings.zoom = !settings.zoom; saveSettings(); App.classes(); refresh(); });
+  for (const [id, d] of [['sizeDownBtn', -10], ['sizeUpBtn', 10]]) $(id).addEventListener('click', () => { settings.writeSize = clamp(settings.writeSize + d, ...RANGES.writeSize); saveSettings(); refresh(); });
   $('outlineBtn').addEventListener('click', () => { settings.showOutline = !settings.showOutline; saveSettings(); refresh(); });
   $('scriptSel').addEventListener('change', e => { settings.script = e.target.value; saveSettings(); refresh(); });
   origEl.addEventListener('click', e => {
@@ -348,15 +365,21 @@ const WriteMode = (() => {
     if (w) { const wd = m.words[+w.dataset.w]; WordPop.open(w, wd.say, { ctx: sentenceAround(m.text, countWords(m.targets.slice(0, wd.start).map(t => t.ch).join(''))), src: Texts.titleOf(x) }); }
   });
   function controls() {
-    $('writeView').classList.toggle('no-model', !settings.showModel); $('writeView').classList.toggle('pad-left', settings.padSide === 'left');
-    $('modelBtn').setAttribute('aria-pressed', settings.showModel); $('outlineBtn').setAttribute('aria-pressed', settings.showOutline);
+    const v = $('writeView'), model = multi() ? settings.showModelMulti : settings.showModel;
+    v.classList.toggle('no-model', !model); v.classList.toggle('pad-left', settings.padSide === 'left'); v.classList.toggle('multi', multi());
+    v.style.setProperty('--size', settings.writeSize / 100);
+    $('padStage').hidden = multi(); $('sheetStage').hidden = !multi(); $('pageNav').hidden = settings.writeUnit !== 'text'; $('undoLetterBtn').hidden = multi();
+    for (const id of ['undoBtn', 'clearPadBtn', 'checkBtn']) if (!multi()) $(id).disabled = false;
+    $('unitSel').value = settings.writeUnit; $('sizeOut').textContent = settings.writeSize + '%'; $('sizeDownBtn').disabled = settings.writeSize <= RANGES.writeSize[0]; $('sizeUpBtn').disabled = settings.writeSize >= RANGES.writeSize[1];
+    $('zoomBtn').setAttribute('aria-pressed', settings.zoom); $('zoomBtn').title = $('zoomBtn').ariaLabel = settings.zoom ? 'Show everything again' : 'More room for writing'; $('zoomBtn').replaceChildren(icon(settings.zoom ? 'zoom-out' : 'zoom-in'));
+    $('modelBtn').setAttribute('aria-pressed', model); $('outlineBtn').setAttribute('aria-pressed', settings.showOutline);
     $('scriptSel').value = settings.script;
   }
   function refresh() {
     controls();
     if (!m) return;
-    if (script !== settings.script || size !== settings.writePart) { leave(); open(x); return; }
-    meaning.clear();
+    if (script !== settings.script || size !== sizeKey()) { leave(); open(x); return; }
+    if (multi()) { requestAnimationFrame(() => { sheet.layout(); Model.still(); }); paint(); return; }
     Pad.show({ outline: phase === 'write' && settings.showOutline ? expected() : null });
     requestAnimationFrame(() => { Pad.layout(); Model.still(); });
     paint();
@@ -367,13 +390,13 @@ const WriteMode = (() => {
     restart() { leave(); start(); },
     key(e) {
       if (e.ctrlKey || e.altKey || e.metaKey) return false;
-      if (e.key === 'Enter') { if (phase === 'wrong') again(); else check(); return true; }
+      if (e.key === 'Enter') { if (multi()) sheet.check(); else if (phase === 'wrong') again(); else check(); return true; }
       if (e.key === 'Backspace') { $('undoBtn').click(); return true; }
       return false;
     },
     position: () => ({ text: `Part ${k + 1} of ${parts.length}`, prev: k > 0, next: k < parts.length - 1 }),
     live: () => App.letterStats(run),
-    forget() { x = m = null; },
-    get run() { return run; }
+    get parts() { return parts; },
+    get sheet() { return sheet; }, get run() { return run; }
   };
 })();

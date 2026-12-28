@@ -95,10 +95,11 @@ const Speech = {
   word(text) { if (!hasSpeech || !text) return; this.q.push({ type: 'word', text }); this.pump(); },
   /* Asked for by the user: starts at once, and says why when it cannot speak */
   say(text) {
-    this.stopAll();
+    this.stopAll(); this.lastSaid = text;
     if (!Voices.pick()) { if (!this.told) { this.told = true; hint('No Hebrew voice was found on this device. See Settings › Speech.', true); } return; }
     for (const c of chunks(text)) this.word(c);
   },
+  repeat() { if (this.lastSaid) this.say(this.lastSaid); },
   stopAll() { this.q = []; this.stopCurrent(); },
   stopCurrent() { if (!this.cur) return; this.cur = null; clearTimeout(this.wd); try { speechSynthesis.cancel(); } catch (_) { /* ignore */ } },
   pump() {
@@ -140,8 +141,8 @@ const WordPop = (() => {
     paintAdd();
     const listen = h('button', { type: 'button', className: 'icon-btn small', title: 'Listen again', ariaLabel: 'Listen again', onclick: () => Speech.say(w) }, icon('sound'));
     box.replaceChildren(h('div', { className: 'wp-top' }, he, listen), out, h('div', { className: 'wp-row' }, add,
-      o.from != null && button('Type from here', () => { hide(); App.setMode('type', o.from); }, 'small'),
-      o.from != null && button('Write from here', () => { hide(); App.setMode('write', o.from); }, 'small')));
+      o.from != null && button('Type from here', () => { hide(); App.setMode('type', o.from, o.sec); }, 'small'),
+      o.from != null && button('Write from here', () => { hide(); App.setMode('write', o.from, o.sec); }, 'small')));
     const r = el.getBoundingClientRect();
     place(r);
     const res = await Translate.word(w);

@@ -101,8 +101,10 @@ const Progress = (() => {
       if (counted.some(p => p.done && !p.e)) perfect = true;
       skills[s] = { counted, rec: records(counted), sc: rating(s, counted) };
     }
-    const ms = times(today, today).all, target = settings.goalMinutes;
-    return { skills, sessions, done, perfect, st: streaks(), goal: { ms, target, reached: ms >= target * 60000 }, total: times(-1, 9e9).all, three: data.texts.some(x => x.did && x.did.read && x.did.type && x.did.write) };
+    const ms = times(today, today).all, texts = settings.goalType === 'texts', target = texts ? settings.goalTexts : settings.goalMinutes;
+    const have = texts ? [...skillNames.flatMap(s => skillData(s).progress), ...data.time.filter(p => p.kind === 'read')].filter(p => p.done && dayIndex(tsOf(p)) === today).length : Math.floor(ms / 60000);
+    const goal = { ms, have, target, reached: have >= target, unit: texts ? 'texts' : 'min', long: texts ? 'finished parts and texts' : 'minutes', frac: texts ? have / target : ms / 60000 / target };
+    return { skills, sessions, done, perfect, st: streaks(), goal, total: times(-1, 9e9).all, three: data.texts.some(x => x.did && x.did.read && x.did.type && x.did.write) };
   }
   const SHARED = [
     ['first', 'First text', 'Finish a part or a text', F => F.done], ['perfect', 'Perfect', 'Finish a rated part without a single mistake', F => F.perfect],
@@ -142,6 +144,7 @@ const Progress = (() => {
     }));
   }
   function renderStats() {
+    const run = App.run, cur = run && run.saved && run.skill === data.ui.skill && Object.keys(run.s.att).length ? run.s : null;
     const skill = data.ui.skill, d = skillData(skill), agg = letters(skill), all = settings.historySessions === 'all', use = skill === 'type' ? null : SCRIPTS[skill];
     const grid = h('ul', { className: 'heatgrid' }, ALPHABET_TEXT.split(' ').map(L => {
       const g = grade(agg, L), li = h('li', { className: 'hg ' + g.cls, title: g.text }, h('span', { className: 'hg-print', lang: 'he' }, L), h('span', { className: 'hg-pct' }, g.att ? `${pct(g.rate)} of ${g.att}` : 'no tries'));
@@ -151,6 +154,7 @@ const Progress = (() => {
     const pick = h('select', { ariaLabel: 'Sessions', onchange: e => { settings.historySessions = e.target.value; saveSettings(); renderStats(); } }, CHOICES.historySessions.map(v => h('option', { value: v, selected: v === settings.historySessions }, v === 'all' ? 'All sessions' : `Last ${v} sessions`)));
     $('statsBox').replaceChildren(...[h('div', { className: 'row between wrap' }, skillPicker(renderStats), pick),
       h('div', { className: 'card' }, mk('h2', null, 'Letters at a glance'), grid, h('p', { className: 'legend muted' }, mk('span', 'lg h-good', 'under 5% wrong'), mk('span', 'lg h-warn', '5 to 15%'), mk('span', 'lg h-bad', 'over 15%'), mk('span', 'lg h-none', 'fewer than 5 tries'))),
+      cur && h('div', { className: 'card' }, mk('h2', null, 'Wrong letters, this session'), missList(cur)),
       h('div', { className: 'card' }, mk('h2', null, all ? 'Wrong letters since the start' : `Wrong letters, last ${settings.historySessions} sessions`), missList(agg)),
       !all && (d.sessions.length > +settings.historySessions || d.archive.count || d.old) && h('details', { className: 'card' }, mk('summary', null, 'Wrong letters since the start'), missList(letterWindow(skill, null)))].filter(Boolean));
   }
@@ -171,7 +175,7 @@ const Progress = (() => {
     $('progressBox').replaceChildren(
       h('div', { className: 'cols' },
         h('div', { className: 'card' }, mk('h2', null, 'Streak'), mk('p', 'big', plural(F.st.cur, 'day')), mk('p', 'muted', (F.st.today ? 'You practised today.' : F.st.cur ? 'Practise today to keep it going.' : 'Practise today to start a streak.') + ` Best: ${plural(F.st.best, 'day')}.`)),
-        h('div', { className: 'card' }, mk('h2', null, 'Goal today'), mk('p', 'big', `${Math.floor(F.goal.ms / 60000)} of ${F.goal.target} min`), meter(F.goal.ms / 60000 / F.goal.target), mk('p', 'muted', F.goal.reached ? 'Reached ✓' : `${Math.max(1, Math.ceil(F.goal.target - F.goal.ms / 60000))} min to go, in any mode.`)),
+        h('div', { className: 'card' }, mk('h2', null, 'Goal today'), mk('p', 'big', `${F.goal.have} of ${F.goal.target} ${F.goal.unit}`), meter(F.goal.frac), mk('p', 'muted', F.goal.reached ? 'Reached ✓' : `${F.goal.target - F.goal.have} ${F.goal.unit === 'min' ? 'min' : 'finished parts or texts'} to go, in any mode.`)),
         h('div', { className: 'card' }, mk('h2', null, 'Practice time'), h('table', { className: 'tbl' }, h('tr', {}, ['', 'Today', '7 days'].map(x => mk('th', null, x))), Object.entries(NAMES).map(([k, n]) => h('tr', {}, mk('td', null, n), mk('td', null, fmtDur(t[k])), mk('td', null, fmtDur(w[k])))), h('tr', { className: 'sum' }, mk('td', null, 'All'), mk('td', null, fmtDur(t.all)), mk('td', null, fmtDur(w.all)))),
           b.all > 0 && mk('p', 'muted', delta(w.all, b.all, ' min', 1 / 60000)))),
       h('div', { className: 'row' }, skillPicker(render)),

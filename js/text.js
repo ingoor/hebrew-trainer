@@ -71,8 +71,9 @@ const EXAMPLE_TEXT = `בוקר בשוק
 אחרי הקניות דנה שותה קפה עם חברה. הן מדברות וצוחקות. בצהריים דנה חוזרת הביתה ומבשלת ארוחה טובה.`;
 const Texts = (() => {
   const MAX = 20;
-  const SOURCES = { own: 'Own text', suggest: 'Suggested', alpha: 'Alphabet', example: 'Example' };
-  const valid = x => !!x && typeof x === 'object' && typeof x.id === 'string' && x.t > 0 && typeof x.text === 'string' && !!x.text.trim();
+  const SOURCES = { own: 'Own text', suggest: 'Suggested', alpha: 'Alphabet', example: 'Example', web: 'Web page', gemini: 'Written by Gemini', book: 'Book' };
+  const isBook = x => !!x && (x.kind === 'epub' || x.kind === 'pdf');
+  const valid = x => !!x && typeof x === 'object' && typeof x.id === 'string' && x.t > 0 && !!x.place && typeof x.place === 'object' && (isBook(x) ? x.n > 0 : typeof x.text === 'string' && !!x.text.trim());
   /* The same text always gets the same id (cyrb53), so that it is one entry however it was opened. */
   function idOf(x) {
     let a = 0xdeadbeef, b = 0x41c6ce57;
@@ -84,10 +85,35 @@ const Texts = (() => {
   const find = id => data.texts.find(x => x.id === id);
   function titleOf(x) {
     if (x.src === 'alpha') return 'Alphabet';
+    if (x.title) return x.title;
+    if (!x.text) return x.name || 'Text';
     const line = plain(x.text.split('\n')[0]).replace(/\s+/g, ' ');
     return (x.src === 'suggest' ? 'Suggested: ' : '') + (line.length > 60 ? line.slice(0, 60).replace(/\s\S*$/, '') + '…' : line);
   }
-  function trim() { data.texts = data.texts.sort((a, b) => b.t - a.t).slice(0, MAX); }
+  function trim() {
+    const all = data.texts.sort((a, b) => b.t - a.t);
+    data.texts = all.slice(0, MAX);
+    for (const x of all.slice(MAX)) if (x.kind) Store.doc.del(x.id);
+  }
+  /* Books, pages and formatted texts: o has the fields of the entry, content goes to the store for documents */
+  function put(id, o, content) {
+    let x = find(id);
+    if (x) Object.assign(x, o); else { x = { id, place: {}, ...o }; data.texts.push(x); }
+    x.t = Date.now(); delete x.away;
+    if (content) Store.doc.put(id, content).then(() => { x.cu = Date.now(); Store.save('texts'); }).catch(e => { console.warn('No copy saved', e); hint('A copy could not be saved: the browser storage may be full. You have to open it again next time.', true); });
+    trim(); Store.save('texts');
+    return x;
+  }
+  /* Where you are in a text: word number, and for books the section. pt says when, so that synced devices take the newest place. */
+  function place(x, mode, word, sec) {
+    if (x.place[mode] === word && (sec == null || (x.sec && x.sec[mode] === sec))) return;
+    x.place[mode] = word;
+    if (sec != null) x.sec = { ...x.sec, [mode]: sec };
+    x.pt = { ...x.pt, [mode]: Date.now() };
+    Store.save('texts');
+  }
+  /* The text that Type and Write work on: the whole text, or the open section of a book */
+  const bodyOf = x => (isBook(x) ? Docs.body(x) : x.text);
   /* Puts a text at the top of the list; returns its entry, or null when there is nothing in it. */
   function add(raw, src = 'own') {
     const text = normalizeFull(raw || '');
@@ -101,6 +127,6 @@ const Texts = (() => {
     return x;
   }
   function touch(x) { x.t = Date.now(); trim(); Store.save('texts'); }
-  function remove(id) { data.texts = data.texts.filter(x => x.id !== id); Store.save('texts'); }
-  return { valid, idOf, find, add, touch, remove, titleOf, trim, SOURCES };
+  function remove(id) { data.texts = data.texts.filter(x => x.id !== id); Store.doc.del(id); Store.save('texts'); }
+  return { valid, idOf, find, add, put, place, touch, remove, titleOf, trim, bodyOf, isBook, SOURCES };
 })();

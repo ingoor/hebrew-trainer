@@ -36,6 +36,15 @@ const HEB = {
   KeyZ: ['ז'], KeyX: ['ס'], KeyC: ['ב'], KeyV: ['ה'], KeyB: ['נ'], KeyN: ['מ'], KeyM: ['צ'],
   Comma: ['ת', '>'], Period: ['ץ', '<'], Slash: ['.', '?'], IntlBackslash: ['\\', '|']
 };
+/* Phonetic keyboard: the Latin letter that sounds like it; with Shift the final form */
+const PHON = {
+  a: ['א'], b: ['ב'], c: ['צ', 'ץ'], d: ['ד'], e: ['ע'], f: ['פ', 'ף'], g: ['ג'], h: ['ה'], i: ['י'], j: ['ח'],
+  k: ['כ', 'ך'], l: ['ל'], m: ['מ', 'ם'], n: ['נ', 'ן'], o: ['ו'], p: ['פ', 'ף'], q: ['ק'], r: ['ר'], s: ['ס'],
+  t: ['ת'], u: ['ו'], v: ['ו'], w: ['ש'], x: ['ח'], y: ['ט'], z: ['ז']
+};
+/* What Shift gives on the other keys there */
+const SHIFT_US = { Backquote: '~', Digit1: '!', Digit2: '@', Digit3: '#', Digit4: '$', Digit5: '%', Digit6: '^', Digit7: '&', Digit8: '*', Digit9: '(', Digit0: ')', Minus: '_', Equal: '+', BracketLeft: '{', BracketRight: '}', Backslash: '|', Semicolon: ':', Quote: '"', Comma: '<', Period: '>', Slash: '?' };
+const SHIFT_DE = { Backquote: '°', Digit1: '!', Digit2: '"', Digit3: '§', Digit4: '$', Digit5: '%', Digit6: '&', Digit7: '/', Digit8: '(', Digit9: ')', Digit0: '=', Minus: '?', Equal: '`', BracketRight: '*', Backslash: "'", Comma: ';', Period: ':', Slash: '_', IntlBackslash: '>' };
 const LABEL_US = { Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', IntlBackslash: '\\' };
 const LABEL_DE = { Backquote: '^', Minus: 'ß', Equal: '´', BracketLeft: 'Ü', BracketRight: '+', Backslash: '#', Semicolon: 'Ö', Quote: 'Ä', Comma: ',', Period: '.', Slash: '-', IntlBackslash: '<', KeyY: 'Z', KeyZ: 'Y' };
 function latinLabel(code, layout) {

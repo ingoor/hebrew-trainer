@@ -70,6 +70,7 @@ function foldSessions(d) {
   while (d.sessions.length > MAX_SESSIONS) {
     const s = d.sessions.shift(), agg = s.o ? (d.old = d.old || emptyAgg()) : d.archive;
     mergeInto(agg, s); agg.count = (agg.count || 0) + 1;
+    if (!s.o) d.foldT = Math.max(d.foldT, s.t);
   }
 }
 function mergeInto(agg, s) {
@@ -79,4 +80,13 @@ function mergeInto(agg, s) {
     a.n += m.n;
     for (const [t, k] of Object.entries(m.inst || {})) a.inst[t] = (a.inst[t] || 0) + k;
   }
+}
+/* Starts the statistics of a skill again. data.wiped says when, so that synced devices drop what is older */
+function resetSkill(skill, what) {
+  const d = skillData(skill), now = Date.now();
+  if (what === 'letters') { d.sessions = []; d.archive = emptyAgg(); d.old = null; d.foldT = 0; data.wiped[skill + '.letters'] = now; } else {
+    d.progress = []; data.wiped[skill + '.progress'] = now;
+    for (const b of Object.keys(data.badges)) if (b.startsWith(skill + '.')) delete data.badges[b];
+  }
+  Store.save('skill:' + skill, 'badges', 'wiped');
 }

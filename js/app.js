@@ -2,16 +2,16 @@
 /* The shell: tabs, the three modes, choosing a text, pause and finished cards, settings, look, start. */
 const MODES = { read: ReadMode, type: TypeMode, write: WriteMode };
 const App = {
-  mode: 'read', tab: 'practice', text: null, ready: false, paused: false,
+  mode: 'read', tab: 'practice', text: null, ready: false, paused: false, busy: false, turn: 0,
   get eink() { return document.documentElement.dataset.look === 'eink'; },
-  get practising() { return this.ready && this.tab === 'practice' && !document.querySelector('dialog[open]') && !document.hidden && !this.paused; },
-  get run() { return this.ready ? MODES[this.mode].run : null; },
+  get practising() { return this.ready && this.tab === 'practice' && !document.querySelector('dialog[open]') && !document.hidden && !this.paused && !this.busy; },
+  get run() { return this.ready && !this.busy ? MODES[this.mode].run : null; },
   get skill() { return this.mode === 'type' ? 'type' : this.mode === 'write' ? settings.script : data.ui.skill; },
 
   /* ---------- tabs and modes ---------- */
   showTab(tab) {
     if (tab !== this.tab) { this.pauseClock(); WordPop.hide(); Speech.stopAll(); Model.stop(); }
-    this.tab = tab;
+    this.tab = tab; this.classes();
     for (const b of $('tabs').children) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
     for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== 'tab-' + tab;
     if (tab === 'practice') { if (this.ready) { ReadMode.mark(); this.showPosition(); this.paintClock(); } }
@@ -19,25 +19,55 @@ const App = {
     else if (tab === 'stats') Progress.renderStats();
     else Progress.render();
   },
-  setMode(mode, from) {
+  /* What is hidden: by choice, or to give the writing pad more room */
+  classes() {
+    const c = document.body.classList;
+    c.toggle('no-timer', !settings.showTimer); c.toggle('no-stats', !settings.showStats); c.toggle('no-progress', !settings.showProgress);
+    c.toggle('zoomed', settings.zoom && this.mode === 'write' && this.tab === 'practice');
+    if (this.mode !== 'read' || this.tab !== 'practice') c.remove('slim');
+    if ((this.tab === 'stats' && !settings.showStats) || (this.tab === 'progress' && !settings.showProgress)) this.showTab('practice');
+  },
+  setMode(mode, from, sec) {
     WordPop.hide(); closeCards();
     MODES[this.mode].leave();                       // before App.mode changes: reading saves its place only while it is the mode
     this.mode = mode; data.ui.mode = mode; Store.save('ui');
     if (mode === 'type') data.ui.skill = 'type'; else if (mode === 'write') data.ui.skill = settings.script;
     showModeView();
     if (this.tab !== 'practice') this.showTab('practice');
-    MODES[mode].open(this.text, from);
-    this.showPosition(); this.paintClock();
+    return this.enter(from, sec);
   },
-  openText(entry, from) {
+  openText(entry, from, sec) {
     MODES[this.mode].leave(); closeCards();
     this.text = entry; data.ui.textId = entry.id; Store.save('ui');
     Texts.touch(entry);
     if (this.tab !== 'practice') this.showTab('practice');
     showModeView();
-    MODES[this.mode].open(entry, from);
+    return this.enter(from, sec);
+  },
+  /* Opens the text in the mode. Type and Write need the text of a book's section first; d: the direction for sections without Hebrew */
+  async enter(from, sec, d = 1) {
+    const my = ++this.turn, x = this.text, mode = this.mode;
+    this.busy = false; this.classes();
+    if (mode === 'read' || !Texts.isBook(x)) { const p = MODES[mode].open(x, from, sec); this.showPosition(); this.paintClock(); return p; }
+    this.busy = true; this.showPosition();
+    const own = x.sec && x.sec[mode], want = sec != null ? sec : own != null ? own : (x.sec && x.sec.read) || 0;
+    try {
+      let i = await Docs.loadBody(x, want, d);
+      if (my !== this.turn) return;
+      if (i < 0) { hint(d < 0 ? 'There is no Hebrew text before this section.' : 'There is no Hebrew text after this section.'); i = await Docs.loadBody(x, want - d, -d); if (my !== this.turn) return; }
+      if (i < 0) throw new Error('No Hebrew text was found in this book.');
+      if (from == null && own !== i) from = 0;
+      this.busy = false;
+      MODES[mode].open(x, from);
+    } catch (e) { if (my !== this.turn) return; console.warn(e); this.failed(messageOf(e, 'This text could not be opened'), () => this.openText(x), e.noFile); } finally { if (my === this.turn) Loading.hide(); }
     this.showPosition(); this.paintClock();
   },
+  /* A text could not be opened: say why on the page. noFile: the file is not in this browser */
+  failed(msg, again, noFile) {
+    Loading.hide();
+    card([mk('h2', null, 'This did not work'), mk('p', null, msg), h('div', { className: 'row center wrap' }, noFile ? button('Open the file…', () => $('docIn').click(), 'primary') : again && button('Try again', () => { closeCards(); again(); }, 'primary'), button('Choose a text', openTexts))]);
+  },
+  size(d) { settings.fontSize = clamp(settings.fontSize + d, ...RANGES.fontSize); Settings.changed(); MODES[this.mode].refresh(); },
   suggest() {
     const s = suggestText(this.skill);
     this.openText(Texts.add(s.text, 'suggest'), 0);
@@ -70,13 +100,24 @@ const App = {
   },
   resume() { this.paused = false; closeCards(); if (this.run) this.run.start(); this.paintClock(); },
   restart() { closeCards(); MODES[this.mode].restart(); this.showPosition(); this.paintClock(); },
-  move(d) { closeCards(); MODES[this.mode].move(d); this.showPosition(); this.paintClock(); },
+  move(d) {
+    if (this.busy) return;
+    closeCards();
+    const p = MODES[this.mode].position(), s = this.mode === 'read' ? null : Docs.bodySec(this.text);
+    if (s != null && !(d > 0 ? p.next : p.prev)) {                       // on to the next section of the book
+      const to = s + d; if (to < 0 || to >= this.text.n) return;
+      MODES[this.mode].leave(); this.enter(d > 0 ? 0 : 1e9, to, d); return;
+    }
+    MODES[this.mode].move(d); this.showPosition(); this.paintClock();
+  },
 
   showPosition() {
     if (!this.text) return;
-    const p = MODES[this.mode].position();
+    const s = this.mode === 'read' || this.busy ? null : Docs.bodySec(this.text), p = this.busy ? { text: '' } : { ...MODES[this.mode].position() };
+    if (s != null) { p.prev = p.prev || s > 0; p.next = p.next || s < this.text.n - 1; p.text = `${s + 1} / ${this.text.n} · ${p.text}`; p.title = `${this.text.kind === 'pdf' ? 'Page' : 'Section'} ${s + 1} of ${this.text.n}`; }
     $('docTitle').textContent = Texts.titleOf(this.text);
-    $('posText').textContent = p.text; $('prevBtn').disabled = !p.prev; $('nextBtn').disabled = !p.next;
+    $('posText').textContent = p.text; $('posText').title = p.title || ''; $('posText').disabled = !p.toc; $('prevBtn').disabled = !p.prev; $('nextBtn').disabled = !p.next;
+    $('readLine').style.width = 100 * (p.frac || 0) + '%';
   },
 
   /* ---------- progress ---------- */
@@ -91,16 +132,17 @@ const App = {
   did(mode) { const x = this.text; if (x && !(x.did && x.did[mode])) { x.did = { ...x.did, [mode]: 1 }; Store.save('texts'); } },
   partDone(mode, { run, k, parts, clean }) {
     run.finish(); this.did(mode);
-    const p = run.p, known = Vocab.practised(run.skill, clean), more = k < parts.length - 1, part = parts[k], other = mode === 'type' ? 'write' : 'type';
+    const s = Docs.bodySec(this.text), p = run.p, known = Vocab.practised(run.skill, clean), part = parts[k], other = mode === 'type' ? 'write' : 'type';
+    const inPart = k < parts.length - 1, more = inPart || (s != null && s < this.text.n - 1);
     const msgs = [...Progress.feedback(run.skill, p), ...this.progressed()];
     if (known) msgs.push(`${plural(known, 'word')} from your vocabulary without a mistake.`);
     card([
-      mk('h2', null, more ? `Part ${k + 1} of ${parts.length} finished` : parts.length > 1 ? 'Text finished' : 'Finished'),
+      mk('h2', null, inPart ? `Part ${k + 1} of ${parts.length} finished` : more ? `${this.text.kind === 'pdf' ? 'Page' : 'Section'} finished` : parts.length > 1 ? 'Text finished' : 'Finished'),
       h('div', { className: 'row center stats' }, [...this.letterStats(run), [fmtTime(run.ms), 'time']].map(([v, l]) => h('span', { className: 'stat' }, mk('b', null, v), ' ', mk('span', 'muted', l)))),
       h('ul', { className: 'msgs' }, msgs.map(t => mk('li', null, t))),
       h('div', { className: 'row center wrap' },
         more ? button('Next part', () => this.move(1), 'primary') : button('New suggested text', () => this.suggest(), 'primary'),
-        button(mode === 'type' ? 'Write this part' : 'Type this part', () => this.setMode(other, part.from)),
+        button(mode === 'type' ? 'Write this part' : 'Type this part', () => this.setMode(other, part.from, s)),
         button('Again', () => this.restart()),
         !more && button('Choose a text', openTexts))
     ]);
@@ -116,9 +158,9 @@ function showModeView() {
   for (const e of document.querySelectorAll('[data-for]')) e.hidden = e.dataset.for !== App.mode;
 }
 function showChip(F = Progress.facts()) {
-  const min = Math.floor(F.goal.ms / 60000);
-  $('chip').replaceChildren(icon('flame'), String(F.st.cur), mk('span', 'sep', '·'), `${min}/${F.goal.target} min`);
-  $('chip').title = `Streak: ${plural(F.st.cur, 'day')}. Today: ${min} of ${F.goal.target} minutes.`;
+  const G = F.goal;
+  $('chip').replaceChildren(icon('flame'), String(F.st.cur), mk('span', 'sep', '·'), `${G.have}/${G.target} ${G.unit}`);
+  $('chip').title = `Streak: ${plural(F.st.cur, 'day')}. Today: ${G.have} of ${G.target} ${G.long}.`;
   $('chip').ariaLabel = $('chip').title;
 }
 
@@ -126,23 +168,46 @@ function showChip(F = Progress.facts()) {
 function openDialog(d) { App.pauseClock(); WordPop.hide(); Speech.stopAll(); d.showModal(); }
 function openTexts() {
   drawTexts();
-  $('pasteIn').value = '';
+  $('pasteIn').value = $('urlIn').value = ''; rich = null; hint2('pasteMsg', ''); hint2('urlMsg', '');
   openDialog($('textDlg'));
+}
+const kindOf = x => ({ epub: 'EPUB book', pdf: 'PDF' }[x.kind] || Texts.SOURCES[x.src] || 'Own text');
+function placeOf(x) {
+  if (Texts.isBook(x)) return `${x.kind === 'pdf' ? 'page' : 'section'} ${((x.sec && x.sec.read) || 0) + 1} of ${x.n}`;
+  return x.front ? 'headlines' : plural(countWords(x.text), 'word');
 }
 function drawTexts() {
   $('textList').replaceChildren(...data.texts.map(x => {
     const did = Object.entries({ read: 'read', type: 'typed', write: 'written' }).filter(([m]) => x.did && x.did[m]).map(e => e[1]);
     return h('li', {}, h('button', { type: 'button', className: 'text-open' + (x === App.text ? ' cur' : ''), onclick: () => { $('textDlg').close(); App.openText(x); } },
-      h('span', { className: 'text-line', dir: 'auto' }, Texts.titleOf(x)), mk('span', 'muted', [Texts.SOURCES[x.src] || 'Own text', plural(countWords(x.text), 'word'), relDay(x.t), did.join(', ')].filter(Boolean).join(' · '))),
+      h('span', { className: 'text-line', dir: 'auto' }, Texts.titleOf(x)), mk('span', 'muted', [kindOf(x), placeOf(x), relDay(x.t), did.join(', '), x.away && 'on your other device'].filter(Boolean).join(' · '))),
       x !== App.text && h('button', { type: 'button', className: 'icon-btn', title: 'Remove from the list', ariaLabel: 'Remove from the list', onclick: () => { Texts.remove(x.id); drawTexts(); } }, icon('x')));
   }));
 }
 function openPasted() {
   const raw = $('pasteIn').value;
   if (!HEB_RE.test(raw)) { hint2('pasteMsg', 'Paste or type a text with Hebrew letters first.'); $('pasteIn').focus(); return; }
-  const x = Texts.add(raw, 'own');
+  const x = (rich && rich.value === raw && Docs.openHtml(rich.html)) || Texts.add(raw, 'own');
   $('textDlg').close(); App.openText(x, 0);
 }
+/* Pasted text keeps its headings, lists and bold words, as long as it is not changed in the field */
+let rich = null;
+const hasFormat = html => /<(h[1-6]|li|b|strong|i|em|u|table|blockquote|img)[\s>]/i.test(html);
+$('pasteIn').addEventListener('paste', e => {
+  const html = e.clipboardData && e.clipboardData.getData('text/html'), t = $('pasteIn'), alone = !t.value.trim() || (t.selectionStart === 0 && t.selectionEnd === t.value.length);
+  rich = null;
+  if (html && alone && hasFormat(html)) setTimeout(() => { rich = { html, value: t.value }; }, 0);
+});
+/* Ctrl+V on the page opens the text at once */
+document.addEventListener('paste', e => {
+  if (!App.ready || App.tab !== 'practice' || document.querySelector('dialog[open]') || (e.target.closest && e.target.closest('input, textarea'))) return;
+  const c = e.clipboardData, f = c && c.files && c.files[0], html = c ? c.getData('text/html') : '', text = c ? c.getData('text/plain') : '';
+  if (f && /\.(epub|pdf)$/i.test(f.name)) { e.preventDefault(); Docs.openFile(f); return; }
+  if (/^https?:\/\/\S+$/.test(text.trim())) { e.preventDefault(); Docs.openUrl(text.trim()); return; }
+  if (!HEB_RE.test(text)) { hint('The clipboard has no Hebrew text.', true); return; }
+  e.preventDefault();
+  App.openText((html && hasFormat(html) && Docs.openHtml(html)) || Texts.add(text, 'own'), 0);
+});
 const hint2 = (id, msg) => { $(id).textContent = msg; };
 
 /* ---------- look ---------- */
@@ -164,7 +229,7 @@ const Look = {
 
 /* ---------- settings ---------- */
 const Settings = (() => {
-  const changed = () => { saveSettings(); document.documentElement.style.setProperty('--fs', settings.fontSize + 'px'); };
+  const changed = () => { saveSettings(); document.documentElement.style.setProperty('--fs', settings.fontSize + 'px'); App.classes(); };
   const row = (label, field, note) => h('label', { className: 'set' }, h('span', {}, label, note && mk('small', 'muted', note)), field);
   const sel = (value, opts, on) => h('select', { onchange: e => on(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: v === value }, t)));
   const choice = (k, label, opts, note) => row(label, sel(settings[k], opts, v => { settings[k] = v; changed(); }), note);
@@ -180,27 +245,51 @@ const Settings = (() => {
     const open = new Set([...$('setBody').querySelectorAll('details[open]>summary')].map(s => s.textContent)), voices = Voices.hebrew();
     $('setBody').replaceChildren(
       group('Look', row('Look', sel(Look.now.look || 'paper', [['paper', 'Paper (colour)'], ['eink', 'E-ink (black and white)']], v => Look.set('look', v))),
-        row('Light or dark', sel(Look.now.theme || '', [['', 'As the device'], ['light', 'Light'], ['dark', 'Dark']], v => Look.set('theme', v))), range('fontSize', 'Text size', ' px')),
+        row('Light or dark', sel(Look.now.theme || '', [['', 'As the device'], ['light', 'Light'], ['dark', 'Dark']], v => Look.set('theme', v))), range('fontSize', 'Text size', ' px'),
+        so && so.lock && row('Screen direction', sel(Look.get('turn'), [['', 'As the device'], ['portrait', 'Upright'], ['landscape', 'Sideways']], v => { Look.set('turn', v); turnScreen(); }), 'Works while the app is installed or in full screen.'),
+        check('showTimer', 'Show the clock'), check('showStats', 'Show accuracy, speed and the page Statistics'), check('showProgress', 'Show streak, goal and the page Progress')),
       group('Words and speech', check('showMeaning', 'Show the meaning of a finished word', 'Type and Write'), check('onlineTranslate', 'Translate online', 'For words that are not in the built-in dictionary. They are sent to Google or MyMemory.'),
         row('Voice', voices.length ? sel(settings.voiceURI, [['', 'Automatic'], ...voices.map(v => [v.voiceURI, v.name])], v => { settings.voiceURI = v; changed(); Speech.say('שלום'); }) : mk('span', 'muted', 'No Hebrew voice on this device'), voices.length ? '' : 'Install Hebrew in the text-to-speech settings of the device.'),
-        range('rate', 'Speech speed', '×', 0.1), check('sayWord', 'Say each finished word'), check('sayLetter', 'Say the letters')),
-      group('Practice', range('goalMinutes', 'Daily goal', ' min', 5), range('suggestWords', 'Length of suggested texts', ' words', 5), check('highlightNext', 'Mark the next letter'), check('beepWrong', 'Sound for a wrong letter')),
-      group('Typing', range('typePart', 'Longest part', ' words', 5), choice('inputMode', 'Keyboard', [['map', 'Works with any keyboard'], ['os', 'My keyboard is set to Hebrew']]), choice('keyLabels', 'Keys show', [['hebrew', 'Hebrew'], ['de', 'Hebrew and German'], ['us', 'Hebrew and English']]), check('showKeyboard', 'Show the keyboard'), check('highlightKey', 'Mark the next key')),
-      group('Writing', range('writePart', 'Longest part', ' words'), choice('script', 'Script', [['cursive', 'Cursive'], ['print', 'Print']]), check('showModel', 'Show how to write the letter'), check('showOutline', 'Show the outline on the pad'),
+        range('rate', 'Speech speed', '×', 0.1), row('Test', button('Listen', () => Speech.say('שלום, מה שלומך היום?'), 'small')), check('sayWord', 'Say each finished word', 'Type and Write'), check('sayFirst', 'Say each word before you type or write it')),
+      group('Reading', check('hover', 'Show the meaning while pointing at a word', 'With a mouse')),
+      group('Practice', choice('goalType', 'Daily goal in', [['minutes', 'Minutes'], ['texts', 'Finished parts and texts']]), settings.goalType === 'texts' ? range('goalTexts', 'Daily goal', '') : range('goalMinutes', 'Daily goal', ' min', 5), range('suggestWords', 'Length of suggested texts', ' words'), check('highlightNext', 'Mark the next letter'), check('beepWrong', 'Sound for a wrong letter')),
+      group('Typing', range('typePart', 'Longest part', ' words', 5), choice('inputMode', 'Keyboard', [['map', 'Hebrew places, works with any keyboard'], ['phonetic', 'By sound: a = א, b = ב, Shift for final letters'], ['os', 'My keyboard is set to Hebrew']]), choice('keyLabels', 'Your keyboard', [['hebrew', 'Hebrew letters only'], ['de', 'German (QWERTZ), show both'], ['us', 'English (QWERTY), show both']]), check('showKeyboard', 'Show the keyboard'), check('highlightKey', 'Mark the next key'),
+        check('showHands', 'Show the hands on the keyboard'), check('animateHands', 'Move the hands', 'Never in the E-ink look'), check('spellLetters', 'Say each letter'),
+        check('autoSelect', 'Type over a wrong letter', 'Off: remove it with Backspace first.'), check('showErrors', 'Mark wrong letters'), choice('meaningPlace', 'Show the meaning', [['line', 'Below the text'], ['word', 'Above the word, for 3 seconds']])),
+      group('Writing', choice('writeUnit', 'Write', [['letter', 'Letter by letter'], ['word', 'Word by word'], ['text', 'The whole text, on pages']]), range('writePart', 'Longest part', ' words', 1, 'Letter by letter and word by word'), choice('script', 'Script', [['cursive', 'Cursive'], ['print', 'Print']]), check('sayLetter', 'Say each letter'), check('showModel', 'Show how to write it, letter by letter'), check('showModelMulti', 'Show how to write it, word or text'),
+        range('writeSize', 'Size', '%', 10), choice('writeMeaning', 'Show the meaning', [['reach', 'When a word begins'], ['done', 'When a word is finished']]), check('showOutline', 'Show the outline on the pad'),
         choice('animMode', 'Stroke order', [['steps', 'In steps'], ['smooth', 'Smooth'], ['off', 'Still picture']]), choice('animSpeed', 'Its speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]), check('autoPlay', 'Play it by itself'),
         choice('autoCheck', 'Check after', [['off', 'Only with the button'], ...['0.5', '1', '1.5', '2', '3'].map(v => [v, v + ' s'])]), choice('strictness', 'Check', [['relaxed', 'Relaxed'], ['normal', 'Normal'], ['strict', 'Strict']]),
         choice('inkWidth', 'Pen width', [['thin', 'Thin'], ['medium', 'Medium'], ['thick', 'Thick']]), choice('padSide', 'Writing pad', [['right', 'On the right'], ['left', 'On the left']]), check('penOnly', 'Ignore fingers when a pen is used'), check('usePressure', 'Use pen pressure')),
-      group('Vocabulary', range('newPerDay', 'New words a day'), choice('cardSide', 'Flashcards ask', [['mix', 'Both ways'], ['he', 'Hebrew first'], ['en', 'Meaning first']])),
+      group('Vocabulary', range('newPerDay', 'New words a day', '', 5), choice('roundSize', 'Words in one round', [['10', '10'], ['20', '20'], ['30', '30'], ['50', '50'], ['all', 'No limit']]), range('cardGoal', 'Daily goal, in answers', '', 10), choice('cardSide', 'Flashcards and multiple choice ask', [['mix', 'Both ways'], ['he', 'Hebrew first'], ['en', 'Meaning first']]),
+        choice('learned', 'When a word is learned', [['ask', 'Ask whether to archive it'], ['auto', 'Archive it'], ['keep', 'Keep reviewing it']]), check('cardSay', 'Read words aloud by themselves'), check('showVowels', 'Show vowel marks when a word has them'),
+        ...EXERCISES.map(m => row(Vocab.EXERCISE[m][0], h('input', { type: 'checkbox', checked: settings.mix.split(',').includes(m), onchange: e => { const on = new Set(settings.mix.split(',').filter(Boolean)); if (e.target.checked) on.add(m); else on.delete(m); settings.mix = EXERCISES.filter(k => on.has(k)).join(','); changed(); } }), 'In the smart mix'))),
+      group('Sync between devices (optional)', Sync.panel()),
       group('Data', h('div', { className: 'row wrap' }, button('Copy from the older apps…', () => copyIn(true)), button('Save a backup', () => Backup.save()), button('Restore a backup…', () => $('fileIn').click()), button('Delete everything…', wipe)),
-        mk('p', 'muted', 'Your data is stored in this browser only. There is no sync between devices yet: use a backup to move it.')),
+        mk('p', 'muted', Sync.on ? 'Your data is stored in this browser and in your own Google Sheet.' : 'Your data is stored in this browser only. A backup moves it to another device.'),
+        check('remember', 'Remember the settings', 'Off: every start uses the standard settings.'),
+        h('div', { className: 'row wrap' }, button('Standard settings', () => reset('settings')), button('Delete the letter statistics…', () => reset('letters')), button('Delete ratings and records…', () => reset('progress')))),
       group('About', mk('p', null, `Hebrew Trainer ${APP_VERSION}, a prototype that joins the Hebrew Reader, Typing Trainer and Writing Trainer.`),
         mk('p', 'muted', 'Cursive letter shapes: based on the font Ktav Yad CLM by Maxim Iorsh, Culmus project (GNU GPL 2); stroke order after the chart of Behrman House. Letter check: based on the $P point-cloud recognizer by Vatavu, Anthony and Wobbrock.')));
     for (const d of $('setBody').querySelectorAll('details')) d.open = open.has(d.firstChild.textContent);
     if (!open.size) $('setBody').querySelector('details').open = true;
   }
-  $('setDlg').addEventListener('close', () => { MODES[App.mode].refresh(); App.showPosition(); showChip(); if (App.tab === 'vocab') Vocab.render(); });
+  $('setBody').addEventListener('change', e => { if (/^(minutes|texts)$/.test(e.target.value)) render(); });
+  $('setDlg').addEventListener('close', () => { if (!App.busy) MODES[App.mode].refresh(); App.showPosition(); showChip(); if (App.tab !== 'practice') App.showTab(App.tab); });
   return { open() { render(); openDialog($('setDlg')); }, render, changed };
 })();
+
+/* Standard settings, or the statistics of one skill from the start */
+async function reset(what) {
+  if (what === 'settings') { if (await ask('Use the standard settings?', ['Your texts, words and statistics stay.'], 'Use them')) { Object.assign(settings, DEFAULTS); Settings.changed(); Settings.render(); if (App.mode === 'write') MODES.write.refresh(); hint('The standard settings are back.'); } return; }
+  const skill = data.ui.skill, pick = h('select', { ariaLabel: 'Skill' }, Object.keys(SKILLS).map(s => h('option', { value: s, selected: s === skill }, SKILLS[s].name)));
+  const text = what === 'letters' ? 'The wrong letters of all sessions are deleted, so the weak letters start again.' : 'All sessions, records and badges of this skill are deleted, and their time in the daily goal.';
+  if (!await ask(what === 'letters' ? 'Delete the letter statistics?' : 'Delete ratings and records?', [h('label', { className: 'set' }, h('span', {}, 'For'), pick), text + ' This cannot be undone.'], 'Delete')) return;
+  resetSkill(pick.value, what);
+  if (App.run && App.run.skill === pick.value) App.restart();
+  showChip(); if (App.tab !== 'practice') App.showTab(App.tab);
+  hint('Deleted.');
+}
 
 /* ---------- questions, copy-in, restore, delete ---------- */
 function ask(title, kids, yes, no = 'Cancel') {
@@ -237,8 +326,12 @@ $('fileIn').addEventListener('change', async e => {
 });
 
 /* ---------- landscape and full screen ---------- */
+const so = screen.orientation;
+/* The chosen direction holds in full screen and in the installed app; elsewhere browsers do not allow it */
+function turnScreen() { if (!so || !so.lock) return; const t = Look.get('turn'); try { if (t) so.lock(t).catch(() => {}); else so.unlock(); } catch (_) { /* not possible here */ } }
+document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) turnScreen(); });
 (() => {
-  const btn = $('rotateBtn'), full = $('fullBtn'), so = screen.orientation, root = document.documentElement;
+  const btn = $('rotateBtn'), full = $('fullBtn'), root = document.documentElement;
   let on = false, own = false;                      // own: full screen was opened only to rotate
   const show = v => { on = v; btn.setAttribute('aria-pressed', v); };
   const leave = () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
@@ -261,7 +354,22 @@ $('textBtn').addEventListener('click', openTexts);
 $('docTitle').addEventListener('click', openTexts);
 $('pasteForm').addEventListener('submit', e => { e.preventDefault(); openPasted(); });
 $('pasteIn').addEventListener('input', () => hint2('pasteMsg', ''));
-$('clipBtn').addEventListener('click', async () => { try { $('pasteIn').value = await navigator.clipboard.readText(); hint2('pasteMsg', ''); } catch (_) { hint2('pasteMsg', 'The browser did not allow it. Paste into the field instead.'); } });
+$('clearBtn').addEventListener('click', () => { $('pasteIn').value = ''; rich = null; hint2('pasteMsg', ''); $('pasteIn').focus(); });
+$('openBtn').addEventListener('click', () => $('docIn').click());
+$('docIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) { $('textDlg').close(); closeCards(); Docs.openFile(f); } });
+$('genBtn').addEventListener('click', () => { $('textDlg').close(); Gemini.open(); });
+$('urlForm').addEventListener('submit', e => { e.preventDefault(); const u = Docs.address($('urlIn').value); if (!u) { hint2('urlMsg', 'This is not a web address.'); return; } $('textDlg').close(); closeCards(); Docs.openUrl(u); });
+$('posText').addEventListener('click', () => { if (App.mode === 'read') ReadMode.openToc(); });
+for (const id of ['dragenter', 'dragover']) addEventListener(id, e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('dropHere').hidden = false; } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('dropHere').hidden = true; });
+addEventListener('drop', e => {
+  const f = e.dataTransfer && e.dataTransfer.files[0]; $('dropHere').hidden = true; if (!f) return;
+  e.preventDefault();
+  if (!/\.(epub|pdf)$/i.test(f.name)) { hint('Only EPUB and PDF files can be opened.', true); return; }
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  Docs.openFile(f);
+});
+$('clipBtn').addEventListener('click', async () => { try { $('pasteIn').value = await navigator.clipboard.readText(); rich = null; hint2('pasteMsg', ''); } catch (_) { hint2('pasteMsg', 'The browser did not allow it. Paste into the field instead.'); } });
 $('suggestBtn').addEventListener('click', () => { $('textDlg').close(); App.suggest(); });
 $('alphaBtn').addEventListener('click', () => { $('textDlg').close(); App.openText(Texts.add(ALPHABET_TEXT, 'alpha'), 0); });
 $('themeBtn').addEventListener('click', () => Look.set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
@@ -272,7 +380,7 @@ $('prevBtn').addEventListener('click', () => App.move(-1));
 $('nextBtn').addEventListener('click', () => App.move(1));
 $('restartBtn').addEventListener('click', () => App.restart());
 $('pauseBtn').addEventListener('click', () => App.pause());
-for (const b of document.querySelectorAll('[data-size]')) b.addEventListener('click', () => { settings.fontSize = clamp(settings.fontSize + +b.dataset.size, ...RANGES.fontSize); Settings.changed(); MODES[App.mode].refresh(); });
+for (const b of document.querySelectorAll('[data-size]')) b.addEventListener('click', () => App.size(+b.dataset.size));
 for (const d of document.querySelectorAll('dialog')) {
   d.addEventListener('click', e => { if (e.target === d && d.id !== 'lookDlg') d.close(); });
   const x = d.querySelector('.close'); if (x) x.addEventListener('click', () => d.close());
@@ -288,14 +396,14 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('close',
 document.addEventListener('keydown', e => {
   if (!App.ready || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
-    if (WordPop.visible) WordPop.hide(); else if (App.tab === 'practice') App.pause();
+    if (WordPop.visible) WordPop.hide(); else if (App.tab === 'practice') App.pause(); else if (App.tab === 'vocab') Vocab.back();
     return;
   }
   const t = e.target;
   if (t.closest && t.closest('input, select, textarea, #wordPop')) return;
   const onButton = t.closest && t.closest('button, summary') && (e.key === 'Enter' || e.key === ' ');
   if (App.tab === 'vocab') { if (!onButton && Vocab.key(e)) e.preventDefault(); return; }
-  if (App.tab !== 'practice' || onButton) return;
+  if (App.tab !== 'practice' || onButton || App.busy) return;
   if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); App.restart(); return; }
   if (!$('cardWrap').hidden) {
     if (e.key === 'Enter') { e.preventDefault(); const b = $('cardIn').querySelector('.primary'); if (b) b.click(); }
@@ -309,6 +417,8 @@ setInterval(() => {
   if (run.idle) run.stop();
   if (run.c.running || $('clock').classList.contains('off') === false) App.paintClock();
 }, 1000);
+
+window.addEventListener('pagehide', () => { Trainer.commit(); Store.flush(); });
 
 /* ---------- start ---------- */
 function chooseLook() {
@@ -332,8 +442,8 @@ function chooseLook() {
   App.ready = true;
   Progress.check(); showChip();
   showModeView(); App.showTab('practice');
-  MODES[App.mode].open(App.text);
-  App.showPosition(); App.paintClock();
+  App.enter();
+  turnScreen(); Vocab.badge(); Sync.start();
   if (hasSpeech) { Voices.hebrew(); try { speechSynthesis.addEventListener('voiceschanged', () => { Voices.hebrew(); if ($('setDlg').open) Settings.render(); }); } catch (_) { /* ignore */ } }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if (!Look.get('look')) { await chooseLook(); await copyIn(false); }

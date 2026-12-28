@@ -15,7 +15,7 @@ exports.run = async (name, fn) => {
     });
     if (o.net !== 'real') await c.route(/^https:\/\//, r => (o.net ? o.net(r) : r.abort()));
     if (o.init) await c.addInitScript(o.init, o.arg);
-    const p = await c.newPage();
+    const p = await c.newPage(); p.setDefaultTimeout(12000);
     p.on('pageerror', e => ok('no script errors', false, e.stack));
     p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|ERR_/.test(m.text())) ok('no console errors', false, m.text()); });
     await p.goto(url); await p.waitForFunction('typeof App !== "undefined" && App.ready');
