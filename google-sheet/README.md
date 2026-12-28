@@ -31,4 +31,6 @@ The cloud button at the top is only there when the device is connected. A dot me
 
 Paste it again, then **Deploy > Manage deployments > Edit (pencil) > Version: New version > Deploy**. The address stays the same, so the devices stay connected.
 
+The sheets of the older apps have a `Code.gs` of their own. If one of those is in this sheet, the cloud shows `!` and Settings > Sync says so; nothing is lost, and the changes are sent when the right script is back. To see which script is live, open the web app address from the tab **Connect**: the sentence names the app.
+
 Checks: `node google-sheet/test/script.test.js` tests the script, `node test/sync.test.js` two devices with it. Both use simulated Google services.

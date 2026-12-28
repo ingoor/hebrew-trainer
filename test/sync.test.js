@@ -1,10 +1,10 @@
 // Optional sync: two devices, the real script, and simulated Google services.
 const { run, mode, openText } = require('./lib.js'), { epub } = require('./zip.js'), fake = require('../google-sheet/test/fake.js');
 run('optional sync', async ({ page, ok }) => {
-  const G = fake(), ID = 'AKfycb_simulated_script_1234567', key = () => G.props.KEY, st = { down: false, n: 0, other: 0 };
+  const G = fake(), ID = 'AKfycb_simulated_script_1234567', key = () => G.props.KEY, st = { down: false, n: 0, other: 0, wrong: null };
   const net = r => {
     const q = r.request(), u = q.url(); if (/cdnjs|jsdelivr/.test(u)) return r.continue(); if (!u.includes('script.google.com')) { if (!/translate|mymemory|fonts\./.test(u)) { st.other++; console.log('  other request', u); } return r.abort(); }
-    st.n++; if (st.down) return r.abort(); return r.fulfill({ body: G.post(q.postData()), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
+    st.n++; if (st.down) return r.abort(); return r.fulfill({ body: st.wrong ? JSON.stringify(st.wrong) : G.post(q.postData()), contentType: 'application/json', headers: { 'access-control-allow-origin': '*' } });
   };
   const idle = p => p.waitForFunction(() => !Sync.busy), sync = async (p, full) => { await idle(p); await p.evaluate(f => Sync.run(f), full); await idle(p); await p.waitForTimeout(30); }, connect = async p => { await p.evaluate(h => { location.hash = h; }, `#sync=${ID}.${key()}`); await p.waitForSelector('#askDlg[open]'); await p.click('#askBody .primary'); await p.waitForFunction(() => data.sync && data.sync.at); await idle(p); };
   const A = await page({ net }), B = await page({ net });
@@ -46,6 +46,14 @@ run('optional sync', async ({ page, ok }) => {
   const [dl] = await Promise.all([A.waitForEvent('download'), A.evaluate(() => Backup.save())]), json = require('fs').readFileSync(await dl.path(), 'utf8'); ok('no secret in a backup', !json.includes(key()) && !json.includes(ID)); ok('on another device a backup does not count answers twice', await B.evaluate(j => { const d = Backup.read(j), k = dayKey(), a = d.answers[k] || { n: 0 }; return a.n === 2 && Object.values(d.others[k]).reduce((s, x) => s + x.n, 0) === 4 && d.sync === null; }, json), await B.evaluate(j => { const d = Backup.read(j); return [d.answers, d.others]; }, json));
   /* a row that was removed from the sheet by hand comes back with a complete round */
   G.sheets.Words.c = G.sheets.Words.c.filter(r => r[11] !== 'שמש'); await A.click('#syncBtn'); ok('the button opens the sync settings', await A.isVisible('text=Copy link for another device') && /Last synced/.test(await A.innerText('#setBody'))); await A.click('#setBody >> text=Sync now'); await A.waitForTimeout(300); await idle(A); await sync(A); ok('a removed row comes back', G.words().some(r => r.k === 'שמש'));
+  /* the script of an older app in the sheet: it says ok but keeps nothing */
+  const cloud = async p => [await p.getAttribute('#syncBtn', 'data-sync'), await p.getAttribute('#syncBtn', 'title')].join(' '), old = { ok: true, uid: G.props.UID, rev: +G.props.REV, url: 'https://docs.google.com/spreadsheets/d/x/edit', items: [] };
+  for (const [name, answer] of [['Writing Trainer', { ...old, texts: true }], ['Reader', { ...old, now: Date.now(), full: false }], ['Typing Trainer', { error: 'script', message: 'This sheet belongs to the Hebrew Typing Trainer, not to this app.' }]]) {
+    st.wrong = answer; await A.evaluate(n => { const v = Vocab.find('שמש'); v.note = n; Vocab.touch(v); }, name); await sync(A); const c = await cloud(A);
+    ok('wrong script is noticed: ' + name, /^error /.test(c) && /another app|belongs to/.test(c) && await A.evaluate(() => !!data.sync.dirty.w), c);
+  }
+  ok('and explained in the settings', /belongs to the Hebrew Typing Trainer/.test(await A.innerText('#setBody')));
+  st.wrong = null; await sync(A); ok('with the right script back, the waiting change arrives and the mark goes', /^on /.test(await cloud(A)) && G.words().find(r => r.k === 'שמש').g.w[1][2] === 'Typing Trainer', await cloud(A));
   G.newKey(); await sync(A); ok('a refused key is explained', /refused the secret key/.test(await A.getAttribute('#syncBtn', 'title')));
   await A.click('#setBody >> text=Disconnect…'); await A.click('#askBody .primary'); await A.waitForTimeout(100); ok('disconnected: everything stays, the button goes', !(await A.isVisible('#syncBtn')) && await A.evaluate(() => data.sync === null && data.vocab.length === 3)); n = st.n; await A.evaluate(() => { Vocab.touch(Vocab.find('שמש')); window.dispatchEvent(new Event('online')); }); await A.waitForTimeout(200); ok('and nothing more is sent', st.n === n && st.other === 0, st);
 });
