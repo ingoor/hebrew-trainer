@@ -2,6 +2,13 @@
 /* What changed, for Settings › About. Every release adds an entry at the top: v = APP_VERSION, short = one line below the version,
    all = every change, for the Change Log. About shows the first 10; older entries can be deleted here. */
 const CHANGES = [
+  { v: '0.4.12', short: 'A word is translated as it is meant in its sentence.', all: [
+    'A tapped word shows its meaning in the sentence first. Your vocabulary, the dictionary or other meanings follow below.',
+    'The same meaning appears in Type and Write, and while pointing at a word.',
+    'Adding a word to your vocabulary saves the meaning in the sentence, with other meanings in brackets.',
+    'Words that are already in your vocabulary keep their meaning.',
+    'Without a connection, words are translated as before.',
+    'Fixed: the word “undefined” appeared below the translation.'] },
   { v: '0.4.11', short: 'About shows what is new, with a Change Log.', all: [
     'About shows the changes of the current version in short.',
     'The Change Log lists all changes of the last 10 versions.'] },

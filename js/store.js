@@ -62,7 +62,7 @@ const blank = () => ({
   time: [],          // reading and flashcards: { id, t, last, ms, kind: read|cards, w: words read, n: answers, done,
                      //   g: understood 1-4 and ti: title, from the self-check after reading }
   badges: {},        // { id: when earned }
-  tr: {},            // online translations: { word: { e, p, pos, alt, terms, base } }
+  tr: {},            // online translations: { word: { e, p, pos, alt, terms, base }, 'word@sentence number': { e } }
   gone: {},          // deleted words: { k: ms }
   goneTexts: {},     // texts that were removed from the list: { id: ms }
   wiped: {},         // when statistics were deleted: { 'type.letters': ms, 'type.progress': ms, ... }
