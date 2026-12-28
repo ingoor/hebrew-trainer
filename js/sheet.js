@@ -14,6 +14,7 @@ function writeRoom() {
     const cs = getComputedStyle(el), nav = el.id === 'pageNav' && settings.writeUnit === 'text';      // its place is kept, also with one page
     if (nav) height -= 46 + gap; else if (cs.display !== 'none') height -= (el.id === 'written' ? parseFloat(cs.minHeight) || 0 : el.offsetHeight) + gap;
   }
+  if (settings.writeUnit !== 'letter' && getComputedStyle($('written')).display === 'none') height -= 54;      // the buttons of a wrong letter
   return { width: panel.clientWidth, height: Math.max(80, height) };
 }
 /* "How to write it" stands beside the writing box: same top, same height, and with one row also the same lines. pad: space above and below the row */
@@ -149,10 +150,11 @@ const makeSheet = H => {
   function render() {
     svg.replaceChildren();
     btnLayer.replaceChildren();
+    const ask = asked();
     for (const k of pageCells()) {
       const c = cells[k], F = c.F;
       const g = svgEl('g', { transform: `translate(${(c.ox - F.x0).toFixed(1)} ${(c.oy - F.y0).toFixed(1)})`, 'data-ch': c.ch, 'data-st': c.st });
-      g.append(svgEl('rect', { x: F.x0, y: F.y0, width: F.x1 - F.x0, height: F.y1 - F.y0, rx: 10, class: 'cell c-' + c.st + (k === focus ? ' c-focus' : '') }));
+      g.append(svgEl('rect', { x: F.x0, y: F.y0, width: F.x1 - F.x0, height: F.y1 - F.y0, rx: 10, class: 'cell c-' + c.st + (k === (ask == null ? focus : ask) ? ' c-focus' : '') }));
       for (const { y, kind } of GUIDES) if (y > F.y0 && y < F.y1) g.append(svgEl('line', { x1: F.x0, x2: F.x1, y1: y, y2: y, class: 'g-guide ' + kind }));
       const L = LETTERS[c.ch];
       if (L && settings.showOutline && (c.st === 'empty' || c.st === 'ink')) {
@@ -174,16 +176,21 @@ const makeSheet = H => {
         const t = svgEl('text', { x: F.x0 + 10, y: F.y0 + 30, class: 'c-mark' }); t.textContent = c.st === 'ok' ? '✓' : '✗'; g.append(t);
       }
       svg.append(g);
-      if (c.st === 'wrong') {                    // "I wrote it right" for this box
-        const b = mk('button', 'cell-ok-btn', '✓');
-        b.type = 'button'; b.title = 'I wrote this letter right'; b.setAttribute('aria-label', `I wrote ${LETTER_EN[c.ch] || 'this letter'} right`);
-        b.style.left = ((c.ox + c.w) * sc - 46) + 'px'; b.style.top = (c.oy * sc + 4) + 'px';
-        b.addEventListener('click', () => override(k));
-        btnLayer.append(b);
-      }
     }
+    askWrong();
     redraw();
     updateNav();
+  }
+  /* The first wrong letter has two buttons, below its box so that they never cover a box: ✗ deletes it to write it again, ✓ says it was right */
+  const asked = () => pageCells().find(k => cells[k].st === 'wrong');
+  function askWrong() {
+    const k = asked();
+    if (k == null) return;
+    const c = cells[k], W = 100, mid = (c.ox + c.w / 2) * sc + 2, left = clamp(mid - W / 2, 0, Math.max(0, Wu * sc + 4 - W)), name = LETTER_EN[c.ch] || 'this letter';
+    const b = (cls, sign, title, fn) => { const e = mk('button', 'cell-btn ' + cls, sign); e.type = 'button'; e.title = title; e.setAttribute('aria-label', title); e.addEventListener('click', () => fn(k)); return e; };
+    const box = h('div', { className: 'cell-ask' }, b('cell-again-btn', '✗', `Delete ${name} and write it again`, rewrite), b('cell-ok-btn', '✓', `I wrote ${name} right`, override));
+    box.style.left = left + 'px'; box.style.top = ((c.oy + c.F.y1 - c.F.y0) * sc + 9) + 'px'; box.style.setProperty('--tip', clamp(mid - left, 12, W - 12) + 'px');
+    btnLayer.append(box);
   }
   const px = (c, p) => [(c.ox + p[0] - c.F.x0) * sc * dpr, (c.oy + p[1] - c.F.y0) * sc * dpr];
   const lineW = p => INK_W[settings.inkWidth] * (p[2] == null ? 1 : 0.45 + p[2] * 1.1) * sc * dpr;
@@ -260,7 +267,7 @@ const makeSheet = H => {
   }
   function wrongResult(n) {
     H.say(...[mk('span', 'msg bad', `${n} letter${n === 1 ? '' : 's'} wrong.`),
-      mk('span', null, 'Rewrite the marked boxes, or tap ✓ on a box if you wrote it right.')]);
+      mk('span', null, 'Tap ✗ to write it again, or ✓ if it was right.')]);
   }
 
   /* ---------- pen input ---------- */
@@ -354,12 +361,21 @@ const makeSheet = H => {
     if (wrong && settings.beepWrong) beep();
     settle();
   }
+  function rewrite(k) {
+    const c = cells[k];
+    if (activeId !== null || !c || c.st !== 'wrong') return;
+    clearTimeout(checkTimer);
+    c.st = 'empty'; c.strokes = []; c.best = null;
+    render(); focusChanged(); updateButtons();
+    const n = cells.filter(x => x.st === 'wrong').length;
+    if (n) wrongResult(n); else H.say(mk('span', null, `Write ${LETTER_EN[c.ch] || 'the letter'} again in its box.`));
+  }
   function override(k) {
     const c = cells[k];
     if (!c || c.st !== 'wrong') return;
     H.flip(c.i, c.ch, c.best || '?', true);
     c.st = 'ok'; c.self = true;
-    settle();
+    if (!cells.some(open) && cells.some(x => x.st === 'ink')) check(); else settle();      // letters written again meanwhile are still to be checked
   }
   /* After a check or an override: store the correct letters, move on when everything is right. */
   function settle() {
@@ -380,7 +396,7 @@ const makeSheet = H => {
       return;
     }
     if (settings.writeUnit === 'text') {               // letters before the first open box count as written
-      const first = cells.find(open);
+      const first = cells.find(c => c.st !== 'ok');
       H.pos = first ? first.i : H.m.targets.length;
       H.changed();
       if (wrong && !pageCells().some(k => cells[k].st === 'wrong')) { const p = cells.find(c => c.st === 'wrong').page; if (p != null) page = p; }
