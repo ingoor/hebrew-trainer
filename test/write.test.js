@@ -49,6 +49,9 @@ run('writing', async ({ page, ok }) => {
   await fire('pointerdown', 'pen'); await fire('pointerup', 'pen'); const c1 = await p.evaluate(() => Pad.count()); await fire('pointerdown', 'touch'); await fire('pointerup', 'touch'); ok('a hand on the screen does not draw while a pen is used', c1 === 1 && await p.evaluate(() => Pad.count()) === 1);
   await p.click('#modelBtn'); ok('"How to write" hides the model', !(await p.isVisible('#modelSvg'))); await p.click('#outlineBtn'); ok('"Outline" hides the outline', await p.locator('#padSvg .p-outline').count() === 0);
   await p.setViewportSize({ width: 936, height: 702 }); await p.waitForTimeout(150); ok('ink survives a new size', await p.evaluate(() => Pad.count()) === 1);
+  /* the model is off: it is shown after a mistake, until the letter is right */
+  await p.click('#clearPadBtn'); const ex = await p.evaluate(() => MODES.write.run && document.querySelector('#writeOrig .hl').textContent), bad = ex === 'ש' ? 'ל' : 'ש', seen = () => p.isVisible('#padHelp .help-svg'); ok('no help before the check', !(await seen())); await draw(bad); await p.click('#checkBtn'); ok('help after a mistake', await seen() && !(await p.isVisible('#modelSvg')) && await p.evaluate(() => Help.letter) === ex, [ex, await res()]);
+  await p.click('#result >> text=Try again'); ok('still there while writing again', await seen()); await draw(ex); await p.click('#checkBtn'); ok('gone when it is right', !(await seen()) && (await res()).includes('Correct'), await res()); await p.waitForTimeout(900);
   /* a text without Hebrew letters in one part */
   await openText(p, 'שלום. 1 2 3 4 5 6. שלום'); await p.click('#nextBtn'); await p.waitForTimeout(100); ok('a part without letters says so', (await res()).includes('no Hebrew letters'), await res());
   await p.click('#nextBtn'); await p.waitForTimeout(100); ok('and the next part can be written', await hl() === 'ש');

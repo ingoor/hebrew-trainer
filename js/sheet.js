@@ -31,8 +31,8 @@ const makeSheet = H => {
   const btnLayer = $('sheetBtns'), navEl = $('pageNav');
   const CELL_GAP = 10, WORD_GAP = 60, ROW_GAP = 18, PAD = 10;
   let cells = [], pages = [], page = 0, sc = 1, Wu = 400, Hu = 300, dpr = 1, rect = null;
-  let scopeWord = -1, tipWord = -1, focus = -1, last = -1;
-  let checkTimer = 0, advanceTimer = 0, activeId = null, cur = null, curCell = -1, penSeen = false, advancing = false;
+  let scopeWord = -1, tipWord = -1, focus = -1, last = -1, again = -1;      // again: the letter that is being written again
+  let checkTimer = 0, advanceTimer = 0, restTimer = 0, activeId = null, cur = null, curCell = -1, penSeen = false, advancing = false;
 
   const cellW = ch => { const L = LETTERS[ch]; return L ? Math.min(240, Math.max(110, Math.ceil(L.w + 60))) : 140; };
   const pageCells = () => (pages[page] ? pages[page].cells : []);
@@ -184,16 +184,26 @@ const makeSheet = H => {
     redraw();
     updateNav();
   }
-  /* The first wrong letter has two buttons, below its box so that they never cover a box: ✗ deletes it to write it again, ✓ says it was right */
-  const asked = () => pageCells().find(k => cells[k].st === 'wrong');
+  /* The first wrong letter has two buttons, clear of its box: ✗ deletes it to write it again, ✓ says it was right. When "How to write"
+     is off, its strokes are shown there too, and stay until the letter is written again */
+  const rewriting = k => k >= 0 && !H.modelOn() && pageCells().includes(k) && (cells[k].st === 'empty' || (cells[k].st === 'ink' && (activeId !== null || cells[k].strokes.length < LETTERS[cells[k].ch].strokes.length)));
+  const asked = () => (rewriting(again) ? again : pageCells().find(k => cells[k].st === 'wrong'));
+  let helped = -1;
   function askWrong() {
     const k = asked();
-    if (k == null) return;
-    const c = cells[k], W = 100, mid = (c.ox + c.w / 2) * sc + 2, left = clamp(mid - W / 2, 0, Math.max(0, Wu * sc + 4 - W)), name = LETTER_EN[c.ch] || 'this letter';
+    if (k == null) { if (helped >= 0) { helped = -1; Help.stop(); } return; }
+    const c = cells[k], help = !H.modelOn(), btns = c.st === 'wrong', name = LETTER_EN[c.ch] || 'this letter';
+    const top = c.oy * sc + 2, bottom = (c.oy + c.F.y1 - c.F.y0) * sc + 2, R = $('padBox').getBoundingClientRect();
+    const below = $('padPanel').getBoundingClientRect().bottom - R.top - bottom - 14, above = top - 12, up = help && below < 110 && above > below;      // rows above are right already
+    const H0 = help ? clamp(up ? above : below, 54, 124) - 8 : 0, MW = H0 * 0.6704, W = (btns ? 100 : 8) + (help ? MW + (btns ? 8 : 0) : 0);
+    const mid = (c.ox + c.w / 2) * sc + 2, left = clamp(mid - W / 2, Math.min(0, Wu * sc + 4 - W), Math.max(0, Wu * sc + 4 - W));
     const b = (cls, sign, title, fn) => { const e = mk('button', 'cell-btn ' + cls, sign); e.type = 'button'; e.title = title; e.setAttribute('aria-label', title); e.addEventListener('click', () => fn(k)); return e; };
-    const box = h('div', { className: 'cell-ask' }, b('cell-again-btn', '✗', `Delete ${name} and write it again`, rewrite), b('cell-ok-btn', '✓', `I wrote ${name} right`, override));
-    box.style.left = left + 'px'; box.style.top = ((c.oy + c.F.y1 - c.F.y0) * sc + 9) + 'px'; box.style.setProperty('--tip', clamp(mid - left, 12, W - 12) + 'px');
+    const box = h('div', { className: 'cell-ask' + (up ? ' up' : '') }, btns && b('cell-again-btn', '✗', `Delete ${name} and write it again`, rewrite), btns && b('cell-ok-btn', '✓', `I wrote ${name} right`, override));
+    if (help) { Help.svg.style.width = MW + 'px'; Help.svg.style.height = H0 + 'px'; box.append(Help.svg); }
+    box.style.left = left + 'px'; box.style.setProperty('--tip', clamp(mid - left, 12, W - 12) + 'px');
+    if (up) box.style.bottom = (R.height - top + 7) + 'px'; else box.style.top = (bottom + 7) + 'px';
     btnLayer.append(box);
+    if (help && (helped !== k || Help.letter !== c.ch)) { helped = k; Help.show(c.ch, true); }
   }
   const px = (c, p) => [(c.ox + p[0] - c.F.x0) * sc * dpr, (c.oy + p[1] - c.F.y0) * sc * dpr];
   const lineW = p => INK_W[settings.inkWidth] * (p[2] == null ? 1 : 0.45 + p[2] * 1.1) * sc * dpr;
@@ -252,7 +262,7 @@ const makeSheet = H => {
   /* ---------- start a word or the text ---------- */
   function begin(opts = {}) {
     clearTimeout(checkTimer); clearTimeout(advanceTimer); advancing = false;
-    page = 0; focus = -1; last = -1; tipWord = -1;
+    page = 0; focus = -1; last = -1; tipWord = -1; again = helped = -1;
     buildCells();
     layout();
     if (settings.writeUnit === 'word' && scopeWord >= 0 && !opts.silent) { tipWord = scopeWord; H.wordComing(scopeWord); }
@@ -299,14 +309,14 @@ const makeSheet = H => {
     e.preventDefault();
     if (!H.m || H.run.complete) return;
     if (advancing) { clearTimeout(advanceTimer); advancing = false; begin(); }
-    clearTimeout(checkTimer);
+    clearTimeout(checkTimer); clearTimeout(restTimer);
     rect = box.getBoundingClientRect();
     const k = cellAt((e.clientX - rect.left) / sc, (e.clientY - rect.top) / sc);
     if (k < 0) return;
     const c = cells[k];
     if (c.st === 'ok') { hint('This letter is already correct.'); return; }
-    if (c.st === 'wrong') { c.st = 'empty'; c.strokes = []; c.best = null; render(); }
-    Model.still();
+    if (c.st === 'wrong') { again = k; c.st = 'empty'; c.strokes = []; c.best = null; render(); }
+    Model.still(); if (helped >= 0) Help.still();
     H.run.start(); App.paintClock();
     try { box.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
     activeId = e.pointerId; curCell = k;
@@ -328,6 +338,7 @@ const makeSheet = H => {
   const end = e => {
     if (e.pointerId !== activeId) return;
     activeId = null; cur = null; last = curCell;
+    restTimer = setTimeout(() => { if (again >= 0 && cells[again] && cells[again].st === 'ink') { again = -1; render(); } }, 1500);      // written with fewer strokes: on to the next wrong letter
     render();
     focusChanged();
     updateButtons();
@@ -355,6 +366,7 @@ const makeSheet = H => {
     const todo = pageCells().map(k => cells[k]).filter(c => c.st === 'ink');
     if (!todo.length) { hint(cells.some(c => c.st === 'wrong') ? 'Rewrite the marked boxes first.' : 'Write the letters in the boxes first.'); return; }
     let wrong = 0;
+    again = helped = -1;
     for (const c of todo) {
       const r = recognize(c.strokes.map(s => s.map(p => [p[0], p[1]])), c.ch, settings.strictness);
       if (r.ok) { c.st = 'ok'; H.attempt(c.i, c.ch, c.ch, true); }
@@ -367,10 +379,10 @@ const makeSheet = H => {
     const c = cells[k];
     if (activeId !== null || !c || c.st !== 'wrong') return;
     clearTimeout(checkTimer);
-    c.st = 'empty'; c.strokes = []; c.best = null;
+    again = k; c.st = 'empty'; c.strokes = []; c.best = null;
     render(); focusChanged(); updateButtons();
     const n = cells.filter(x => x.st === 'wrong').length;
-    if (n) wrongResult(n); else H.say(mk('span', null, `Write ${LETTER_EN[c.ch] || 'the letter'} again in its box.`));
+    if (n && asked() !== k) wrongResult(n); else H.say(mk('span', null, `Write ${LETTER_EN[c.ch] || 'the letter'} again in its box.`));
   }
   function override(k) {
     const c = cells[k];
@@ -439,7 +451,7 @@ const makeSheet = H => {
   return {
     begin, layout, redraw, check, undo, clear,
     /* The mode is left: nothing may happen by itself any more. Coming back goes on where it stopped */
-    stop() { clearTimeout(checkTimer); clearTimeout(advanceTimer); clearTimeout(sayTimer); },
+    stop() { clearTimeout(checkTimer); clearTimeout(advanceTimer); clearTimeout(restTimer); clearTimeout(sayTimer); },
     resume() { if (advancing || !cells.length) begin({ quiet: true }); else layout(); },
     reset() { this.stop(); advancing = false; cells = []; pages = []; focus = -1; },
     focusIndex: () => (focus >= 0 && cells[focus] ? cells[focus].i : H.pos),

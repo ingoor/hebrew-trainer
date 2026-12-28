@@ -22,8 +22,7 @@ const strokeWord = n => plural(n, 'stroke');
 
 /* ---------- "How to write it" ---------- */
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const Model = (() => {
-  const svg = $('modelSvg');
+const makeModel = (svg, label) => {
   let ch = null, timer = 0, raf = 0, playing = false;
   /* Steps suit e-ink: each step is a full, still picture that the screen can show cleanly. */
   const STEP_MS = { slow: 700, normal: 450, fast: 280 }, SPEED = { slow: 90, normal: 150, fast: 240 };
@@ -87,12 +86,16 @@ const Model = (() => {
   }
   function show(c, autoplay) {
     ch = c;
-    $('modelName').textContent = c ? LETTER_EN[c] || '' : '';
-    $('strokeCount').textContent = c ? strokeWord(LETTERS[c].strokes.length) : '';
+    if (label) $('modelName').textContent = c ? LETTER_EN[c] || '' : '';
+    if (label) $('strokeCount').textContent = c ? strokeWord(LETTERS[c].strokes.length) : '';
     if (c && autoplay) play(); else still();
   }
-  return { show, play, stop, still, get letter() { return ch; } };
-})();
+  return { show, play, stop, still, svg, get letter() { return ch; } };
+};
+const Model = makeModel($('modelSvg'), true);
+/* The same picture at a letter that was checked as wrong, when "How to write" is off. It covers free space and moves nothing. Tap: play again */
+const Help = makeModel(svgEl('svg', { class: 'help-svg', viewBox: '0 -122 240 358', 'aria-hidden': 'true' }), false);
+Help.svg.addEventListener('click', () => Help.play(true));
 
 /* ---------- the pad ---------- */
 const INK_W = { thin: 5.5, medium: 8.5, thick: 12.5 };
@@ -187,7 +190,7 @@ const WriteMode = (() => {
   let x = null, src = '', parts = [], k = 0, m = null, size = '';
   const multi = () => settings.writeUnit !== 'letter', longest = () => (settings.writeUnit === 'text' ? 60 : settings.writePart), sizeKey = () => settings.writeUnit + longest();
   let pos = 0, ink = [], run = null, wrongWords = new Set(), spans = [];
-  let phase = 'write', last = null, wrong = null, checkTimer = 0, nextTimer = 0;      // phase: write | ok (about to move on) | wrong
+  let phase = 'write', helping = false, last = null, wrong = null, checkTimer = 0, nextTimer = 0;      // phase: write | ok (about to move on) | wrong
 
   function open(entry, from) {
     const again = x === entry && src === Texts.bodyOf(entry) && size === sizeKey() && m;
@@ -210,7 +213,7 @@ const WriteMode = (() => {
     requestAnimationFrame(() => { if (multi()) sheet.begin(); else letter(); });
     App.showPosition();
   }
-  function leave() { clearTimeout(checkTimer); clearTimeout(nextTimer); sheet.stop(); Model.stop(); if (run) run.stop(); Speech.stopAll(); }
+  function leave() { clearTimeout(checkTimer); clearTimeout(nextTimer); sheet.stop(); Model.stop(); Help.stop(); if (run) run.stop(); Speech.stopAll(); }
   /* A new word begins: hear it and see its meaning before writing it, both as set */
   function coming(w) {
     if (w < 0 || !App.practising) return;
@@ -262,7 +265,7 @@ const WriteMode = (() => {
     const ch = expected();
     Pad.layout();
     if (o.keep) { Model.show(ch, false); return; }
-    phase = 'write'; wrong = null;
+    phase = 'write'; wrong = null; help(false);
     Pad.clear(); Pad.show({ compare: null, mark: null, outline: ch && settings.showOutline ? ch : null });
     Model.show(ch, !o.quiet && settings.autoPlay && settings.showModel);
     if (!ch) { say(run.complete ? null : mk('span', 'muted', 'There are no Hebrew letters to write in this part.')); return; }
@@ -280,7 +283,7 @@ const WriteMode = (() => {
     clearTimeout(checkTimer);
     if (phase === 'ok') letter({ quiet: true });
     if (phase === 'wrong') again();
-    Model.still();
+    Model.still(); if (helping) Help.still();
     run.start(); App.paintClock();
     return true;
   }
@@ -308,17 +311,32 @@ const WriteMode = (() => {
     if (m.wordAt[pos] >= 0) wrongWords.add(m.wordAt[pos]);
     phase = 'wrong'; wrong = { exp, best: r.best, strokes: Pad.strokes() };
     Pad.show({ compare: exp });
+    help(true);
     if (settings.beepWrong) beep();
     say(mk('span', 'msg bad', 'Not quite.'),
       r.best !== exp ? h('span', {}, 'It looks more like ', letterSvg(r.best, 'mini'), ` ${r.best} (${LETTER_EN[r.best]}).`) : mk('span', null, 'Compare it with the dotted letter.'),
       button('Try again', again, 'small primary'), button('I wrote it right', override, 'small'));
     App.paintClock();
   }
+  /* Letter by letter: how to write the letter that was wrong, until it is right. Beside the pad, else in its free margin, else below */
+  function help(on) {
+    const el = $('padHelp'), was = !el.hidden;
+    helping = on;
+    el.hidden = !(on && !multi() && !settings.showModel && expected());
+    if (el.hidden) { if (was) Help.stop(); return; }
+    const b = $('padBox').getBoundingClientRect(), p = $('padPanel').getBoundingClientRect(), free = b.left - p.left, margin = (b.width - b.height * 0.6704) / 2;
+    const w = free >= 76 ? Math.min(free - 8, 110) : margin >= 56 ? Math.min(margin - 6, 110) : 60, ht = w / 0.6704;
+    el.style.width = w + 'px'; el.style.height = ht + 'px';
+    el.style.left = (free >= 76 ? -w - 8 : 4) + 'px'; el.style.top = (free >= 76 ? 0 : margin >= 56 ? Math.max(46, b.height - ht - 8) : b.height + 4) + 'px';
+    el.style.pointerEvents = free < 76 && margin >= 56 ? 'none' : '';
+    if (Help.svg.parentNode !== el) el.append(Help.svg);
+    if (!was || Help.letter !== expected()) Help.show(expected(), true);
+  }
   /* The letter counts as written: keep the ink, move on */
   function accept(note) {
     const i = pos;
     ink[i] = Pad.strokes(); pos++; skip();
-    last = { i, ink: ink[i] }; phase = 'ok';
+    last = { i, ink: ink[i] }; phase = 'ok'; help(false);
     Pad.show({ compare: null, mark: '✓' });
     const w = m.wordAt[i];
     if (w >= 0 && lastOf(w) === i) wordDone(w);
@@ -344,7 +362,7 @@ const WriteMode = (() => {
     pos = i; ink.length = i; last = null;
     letter({ quiet: true });
     Pad.set(strokes); Pad.show({ compare: exp });
-    phase = 'wrong'; wrong = { exp, best: '?', strokes };
+    phase = 'wrong'; wrong = { exp, best: '?', strokes }; help(true);
     say(mk('span', 'msg bad', 'Marked as wrong.'), button('Try again', again, 'small primary'));
     paint();
   }
@@ -376,7 +394,7 @@ const WriteMode = (() => {
     v.classList.toggle('no-model', !model); v.classList.toggle('pad-left', settings.padSide === 'left'); v.classList.toggle('multi', multi()); v.classList.toggle('whole', settings.writeUnit === 'text');
     v.style.setProperty('--wt', settings.writeText + 'px');
     $('textDownBtn').disabled = settings.writeText <= RANGES.writeText[0]; $('textUpBtn').disabled = settings.writeText >= RANGES.writeText[1];
-    $('padStage').hidden = multi(); $('sheetStage').hidden = !multi(); $('pageNav').hidden = settings.writeUnit !== 'text'; $('undoLetterBtn').hidden = multi();
+    $('padStage').hidden = multi(); $('sheetStage').hidden = !multi(); if (multi()) $('padHelp').hidden = true; $('pageNav').hidden = settings.writeUnit !== 'text'; $('undoLetterBtn').hidden = multi();
     for (const id of ['undoBtn', 'clearPadBtn', 'checkBtn']) if (!multi()) $(id).disabled = false;
     $('unitSel').value = settings.writeUnit; $('sizeOut').textContent = settings.writeSize + '%'; $('sizeDownBtn').disabled = settings.writeSize <= RANGES.writeSize[0]; $('sizeUpBtn').disabled = settings.writeSize >= RANGES.writeSize[1];
     $('zoomBtn').setAttribute('aria-pressed', settings.zoom); $('zoomBtn').title = $('zoomBtn').ariaLabel = settings.zoom ? 'Show everything again' : 'More room for writing'; $('zoomBtn').replaceChildren(icon(settings.zoom ? 'zoom-out' : 'zoom-in'));
@@ -388,7 +406,7 @@ const WriteMode = (() => {
     if (size !== sizeKey()) { leave(); open(x); return; }
     if (multi()) { requestAnimationFrame(() => { sheet.layout(); Model.still(); }); paint(); return; }
     Pad.show({ outline: phase === 'write' && settings.showOutline ? expected() : null });
-    requestAnimationFrame(() => { Pad.layout(); Model.still(); });
+    requestAnimationFrame(() => { Pad.layout(); Model.still(); help(helping); });
     paint();
   }
   return {
