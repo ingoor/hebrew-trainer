@@ -232,7 +232,10 @@ const WriteMode = (() => {
       else { if (w !== wi) { word = mk('span', 'w'); word.dataset.w = w; origEl.append(word); wi = w; } word.append(s); }
       spans.push(s);
     });
+    mark();
   }
+  /* Words of the vocabulary are underlined, as in Read */
+  function mark() { if (m) { const els = [...origEl.querySelectorAll('.w')]; Vocab.underline(els, els.map(e => m.words[+e.dataset.w].say)); } }
   function paint() {
     const end = run.complete, at = multi() ? sheet.focusIndex() : pos, w = m.wordAt[at];
     spans.forEach((s, i) => { s.classList.toggle('done', i < pos || end); s.classList.toggle('hl', settings.highlightNext && !end && (settings.writeUnit === 'word' && w >= 0 ? m.wordAt[i] === w : i === at)); });
@@ -385,7 +388,7 @@ const WriteMode = (() => {
     paint();
   }
   return {
-    open(entry, from) { controls(); open(entry, from); }, leave, refresh, penDown, penUp,
+    open(entry, from) { controls(); open(entry, from); }, leave, refresh, mark, penDown, penUp,
     move(d) { if (!parts[k + d]) return; leave(); k += d; start(); },
     restart() { leave(); start(); },
     key(e) {

@@ -14,7 +14,7 @@ const App = {
     this.tab = tab; this.classes();
     for (const b of $('tabs').children) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
     for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== 'tab-' + tab;
-    if (tab === 'practice') { if (this.ready) { ReadMode.mark(); this.showPosition(); this.paintClock(); } }
+    if (tab === 'practice') { if (this.ready) { Vocab.mark(); this.showPosition(); this.paintClock(); } }
     else if (tab === 'vocab') Vocab.render();
     else if (tab === 'stats') Progress.renderStats();
     else Progress.render();
@@ -323,7 +323,7 @@ async function copyIn(asked) {
   if (!ok) return;
   await OldApps.apply(f, set.checked); await Store.flush();
   if (set.checked) { document.querySelectorAll('dialog[open]').forEach(d => d.close()); Settings.changed(); MODES[App.mode].refresh(); }
-  ReadMode.mark(); Vocab.badge(); Progress.check(); showChip();
+  Vocab.mark(); Vocab.badge(); Progress.check(); showChip();
   if (App.tab !== 'practice') App.showTab(App.tab);
   hint('Copied. The older apps were not changed.');
 }

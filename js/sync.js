@@ -274,7 +274,7 @@ const Sync = (() => {
     return count;
   }
   function refresh(kinds, top) {
-    if (kinds.has('w')) { ReadMode.mark(); Vocab.badge(); }
+    if (kinds.has('w')) { Vocab.mark(); Vocab.badge(); }
     if (kinds.has('o')) { applying = true; Settings.changed(); applying = false; if (!App.busy && !$('setDlg').open) MODES[App.mode].refresh(); }
     if (kinds.has('t') && $('textDlg').open) drawTexts();
     if ('pmdbo'.split('').some(y => kinds.has(y))) { Progress.check(); showChip(); }

@@ -37,10 +37,10 @@ const Trainer = (() => {
     for (const m of v.ctx.matchAll(/\S+/g)) { const w = trimWord(m[0]); if (plain(w) === v.k) { const at = m.index + m[0].indexOf(w); return [v.ctx.slice(0, at), w, v.ctx.slice(at + w.length)]; } }
     return null;
   }
-  const line = (...k) => h('p', { className: 'fc-ctx', lang: 'he', dir: 'rtl' }, ...k);
+  const line = (...k) => h('p', { className: 'fc-ctx', lang: 'he', dir: 'rtl' }, ...k.map(t => (typeof t === 'string' ? Vocab.marked(t) : t)).flat());
   function sentence(v) {
     if (!v.ctx) return null;
-    const g = gapOf(v), p = g ? line(g[0], mk('b', null, g[1]), g[2]) : line(v.ctx);
+    const g = gapOf(v), p = g ? line(g[0], mk('b', v.archived ? '' : 'in-vocab', g[1]), g[2]) : line(v.ctx);
     p.title = 'Listen to the sentence'; p.onclick = () => Speech.say(v.ctx); return p;
   }
   const answer = v => [he(v), mean(v), sentence(v), v.note && mk('p', 'muted', v.note)].filter(Boolean);
@@ -250,7 +250,7 @@ const Trainer = (() => {
     const add = primary('Add', async () => {
       const L = free.filter((_, i) => boxes[i].checked), now = Date.now();
       L.forEach(([w, tr], i) => Vocab.put(w, tr, now + i));
-      save(); ReadMode.mark(); Vocab.badge(); hint(`${plural(L.length, 'word')} added.`); starter();
+      save(); Vocab.mark(); Vocab.badge(); hint(`${plural(L.length, 'word')} added.`); starter();
     });
     const upd = () => { const n = boxes.filter(b => b.checked).length; add.textContent = n ? `Add ${plural(n, 'word')}` : 'Add'; add.disabled = !n; };
     const all = on => { boxes.forEach(b => { b.checked = on; }); upd(); };
@@ -265,7 +265,7 @@ const Trainer = (() => {
       go.disabled = true; go.textContent = 'Adding…';
       let n = 0, dup = 0, none = 0;
       for (const r of good) { if (saved(r.w)) { dup++; continue; } const v = Vocab.put(r.w, r.tr); if (!v.tr) await Vocab.fill(v); if (!v.tr) none++; n++; }
-      save(); ReadMode.mark(); Vocab.badge();
+      save(); Vocab.mark(); Vocab.badge();
       const bad = lines.filter((_, i) => !read[i]);
       hint(`${plural(n, 'word')} added` + (dup ? `, ${dup} already there` : '') + (none ? `, ${none} without a translation` : '') + (bad.length ? `, ${plural(bad.length, 'line')} not understood` : '') + '.', bad.length > 0);
       if (view !== 'Add many words') return;

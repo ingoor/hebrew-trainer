@@ -89,7 +89,7 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 #reader p { margin: 0 0 .6em; } #reader h2 { font-size: 1.25em; line-height: 1.4; margin: .2em 0 .5em; }
 .w { cursor: pointer; border-radius: 4px; } @media (hover: hover) { .w:hover { background: var(--soft); } }
 .w.sel { background: var(--hl); color: var(--hl-ink); }
-.w.in-vocab { text-decoration: underline dotted 2px; text-underline-offset: .28em; text-decoration-color: var(--acc); }
+.in-vocab { text-decoration: underline dotted 2px; text-underline-offset: .28em; text-decoration-color: var(--acc); }
 .read-end { font: 16px/1.45 var(--ui); direction: ltr; text-align: center; border-top: var(--b) solid var(--line); margin-top: 28px; padding: 12px 0 40px; } .read-end .row { flex-wrap: wrap; }
 
 /* type */

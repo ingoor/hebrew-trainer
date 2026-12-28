@@ -37,7 +37,10 @@ const TypeMode = (() => {
       spans.push(s);
     });
     origEl.scrollTop = 0;
+    mark();
   }
+  /* Words of the vocabulary are underlined, as in Read */
+  function mark() { if (m) { const els = [...origEl.querySelectorAll('.w')]; Vocab.underline(els, els.map(e => m.words[+e.dataset.w].say)); } }
   const badLast = () => typed.length > 0 && !ok[typed.length - 1];
   const pos = () => (badLast() ? typed.length - 1 : typed.length);     // a wrong letter is overwritten by the next key, or by hand after Backspace
   const stuck = () => badLast() && !settings.autoSelect;
@@ -277,7 +280,7 @@ const TypeMode = (() => {
   $('heatBtn').addEventListener('click', () => { heat = !heat; if (heat && !settings.showKeyboard) $('kbBtn').click(); paintKeys(); });
 
   return {
-    open, leave, key,
+    open, leave, key, mark,
     move(d) { if (!parts[k + d]) return; k += d; start(); },
     restart() { start(); },
     refresh() { if (!m) return; if (size !== settings.typePart) { open(x); return; } laidOut = ''; layoutKeys(); clearMeaning(); skip(); paint(); },

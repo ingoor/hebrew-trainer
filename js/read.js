@@ -109,10 +109,10 @@ const ReadMode = (() => {
   }
   /* The words of the vocabulary in what was read: of a book only from where this reading began to what is on the screen */
   function readWords() {
-    const from = start || first, to = lastVisible(), book = Texts.isBook(x), at = (s, w) => s.i * 1e7 + +w.dataset.w, a = from.i * 1e7 + from.w, b = to.i * 1e7 + to.w, set = new Set();
-    for (const s of secs) for (const w of s.spans) if (!book || (at(s, w) >= a && at(s, w) <= b)) set.add(plain(w.textContent));
+    const from = start || first, to = lastVisible(), book = Texts.isBook(x), at = (s, w) => s.i * 1e7 + +w.dataset.w, a = from.i * 1e7 + from.w, b = to.i * 1e7 + to.w, set = new Set(), match = Vocab.matcher();
+    for (const s of secs) for (const v of match(s.spans.filter(w => !book || (at(s, w) >= a && at(s, w) <= b)).map(w => w.textContent))) if (v) set.add(v);
     const rank = v => (!v.s ? 1 : v.s.d < dayStart(1) ? 0 : 2);
-    return data.vocab.filter(v => !v.archived && set.has(v.k)).sort((p, q) => rank(p) - rank(q));
+    return [...set].sort((p, q) => rank(p) - rank(q));
   }
   const review = end => Review.build({ run: () => run, words: readWords, title: () => Texts.titleOf(x), end });
   function paintReview() { const e = box.querySelector('.read-end .review'); if (e) e.replaceWith(review(true)); }
@@ -122,9 +122,8 @@ const ReadMode = (() => {
     mk('p', 'muted', Texts.isBook(x) ? 'End of the book' : 'End of the text'), review(true),
     h('div', { className: 'row center' }, button('Type this text', () => App.setMode('type', 0, 0)), button('Write this text', () => App.setMode('write', 0, 0)), button('New suggested text', () => App.suggest())));
   /* Words of the vocabulary are underlined */
-  const known = () => new Set(data.vocab.filter(v => !v.archived).map(v => v.k));
-  function markIn(s, set = known()) { for (const w of s.spans) w.classList.toggle('in-vocab', set.has(plain(w.textContent))); }
-  function mark() { const set = known(); for (const s of secs) markIn(s, set); }
+  function markIn(s, match) { Vocab.underline(s.spans, undefined, match); }
+  function mark() { const match = Vocab.matcher(); for (const s of secs) markIn(s, match); }
 
   /* ----- place in the text ----- */
   const bounds = () => box.getBoundingClientRect();

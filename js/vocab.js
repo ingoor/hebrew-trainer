@@ -9,6 +9,29 @@ const Vocab = (() => {
   const valid = v => !!v && typeof v === 'object' && typeof v.id === 'string' && typeof v.word === 'string' && !!v.word.trim() && typeof v.k === 'string';
   const find = w => { const k = key(w); return data.vocab.find(v => v.k === k); };
   const active = () => data.vocab.filter(v => !v.archived);
+  /* ---------- the dotted underline: every word that is in the vocabulary and not archived, wherever it stands ----------
+     matcher() gives a function: the words of a text in order -> for each the entry it belongs to, or undefined. Entries of several words
+     are found when all their words follow each other. */
+  function matcher() {
+    const one = new Map(), many = new Map();
+    for (const v of active()) { const p = v.k.split(/\s+/).map(trimWord); if (p.length < 2) one.set(v.k, v); else many.set(p[0], [...(many.get(p[0]) || []), { v, p }]); }
+    return words => {
+      const k = words.map(key), hit = k.map(w => one.get(w));
+      if (many.size) k.forEach((w, i) => { for (const { v, p } of many.get(w) || []) if (p.every((x, n) => k[i + n] === x)) p.forEach((_, n) => { hit[i + n] = hit[i + n] || v; }); });
+      return hit;
+    };
+  }
+  /* els: the elements of the words; words: their text, when it is not simply what they show */
+  function underline(els, words = els.map(e => e.textContent), match = matcher()) {
+    match(words).forEach((v, i) => { els[i].classList.toggle('in-vocab', !!v); if (v && /\s/.test(v.k)) els[i].dataset.phrase = v.id; else delete els[i].dataset.phrase; });
+  }
+  /* A sentence as nodes, with its words underlined */
+  function marked(text) {
+    const els = [], out = text.split(/(\s+)/).map(t => { if (!HEB_RE.test(t)) return t; const w = trimWord(t), at = t.indexOf(w), e = mk('span', '', w); els.push(e); return [t.slice(0, at), e, t.slice(at + w.length)]; }).flat();
+    underline(els); return out;
+  }
+  /* The vocabulary changed: the texts of all modes, and the word shown under them */
+  function mark() { for (const m of Object.values(MODES)) m.mark(); for (const e of document.querySelectorAll('.ml-he')) underline([e]); }
   const level = v => (!v.s ? 'New' : v.s.st === 0 ? 'Learning' : v.s.i < LEARNED ? 'Reviewing' : 'Learned');
   const isDue = v => !!v.s && v.s.d < dayStart(1);
   const save = () => Store.save('vocab');
@@ -21,7 +44,7 @@ const Vocab = (() => {
   /* The number of words to review now, on the tab */
   function badge() { const p = plan(), n = p.due.length + p.neu.length, b = $('dueBadge'); b.textContent = n; b.hidden = !n; }
 
-  function archive(v, on = true) { v.archived = on; touch(v); badge(); ReadMode.mark(); }
+  function archive(v, on = true) { v.archived = on; touch(v); badge(); Vocab.mark(); }
   /* The own judgement after a reading. g: 0 did not know it, 2 knew it, 'archive' known by heart. “Knew it” moves the review date only of
      words that are new or due, like the trainer. Returns what happened and how to undo it */
   function judge(v, g) {
@@ -43,7 +66,7 @@ const Vocab = (() => {
       save();
       if (!v.tr) await fill(v);
     }
-    ReadMode.mark(); badge();
+    Vocab.mark(); badge();
     return v;
   }
   async function fill(v) { const r = await Translate.word(v.word); if (r && !v.tr) { v.tr = r.e; touch(v); } return v; }
@@ -113,7 +136,7 @@ const Vocab = (() => {
         Object.assign(v, { word: w, k, tr: tr.value.trim() });
         if (note.value.trim()) v.note = note.value.trim(); else delete v.note;
         if (ctx.value.trim()) v.ctx = ctx.value.trim(); else delete v.ctx;
-        editing = null; touch(v); ReadMode.mark(); drawList();
+        editing = null; touch(v); Vocab.mark(); drawList();
       };
       return h('li', { className: 'v-row' }, h('form', { className: 'v-edit', onsubmit: e => { e.preventDefault(); done(); } }, f('Hebrew', word), f('Meaning', tr), f('Own note', note), f('Example sentence', ctx),
         mk('p', 'muted', v.s ? `${level(v)}, ${nextReview(v)}. ${plural(v.s.n, 'answer')}, forgotten ${plural(v.s.l, 'time')}.` : 'Not trained yet.'),
@@ -184,7 +207,7 @@ const Vocab = (() => {
       for (const [f, x] of [['tr', str(e.tr)], ['ctx', str(e.ctx)], ['src', str(e.src)], ['note', str(e.note)], ['s', s]]) if (x && !v[f]) { v[f] = x; if (f === 's') v.su = Date.now(); if (!more) { more = true; filled++; } }
       if (more) v.u = Date.now();
     }
-    save(); ReadMode.mark(); badge();
+    save(); Vocab.mark(); badge();
     return { added, filled };
   }
   $('wordsIn').addEventListener('change', async e => {
@@ -194,7 +217,7 @@ const Vocab = (() => {
     hint(`${plural(r.added, 'word')} added, ${plural(r.filled, 'word')} completed.`); render();
   });
   return {
-    archive, judge,
+    archive, judge, matcher, underline, marked, mark,
     EXERCISE, find, valid, add, put, fill, touch, remove, save, heb, badge, toPractise, practised, next, when, plan, answersOn, active, render, level, importWords,
     start: () => Trainer.start('mix'), back: () => Trainer.back(), pause: () => Trainer.pause(), key: e => Trainer.key(e)
   };
