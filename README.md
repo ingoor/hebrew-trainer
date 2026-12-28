@@ -1,0 +1,66 @@
+# Hebrew Trainer (prototype)
+
+One web app that joins the Hebrew Reader, the Hebrew Typing Trainer and the Hebrew Writing Trainer:
+open a text once, then **read** it, **type** it or **write** it by hand.
+
+Open it: https://ingoor.github.io/hebrew-trainer/ (works offline after the first visit and can be installed)
+
+## What it does
+
+- **One text, three modes.** Read shows the whole text. Type and Write split it at sentence ends (25 and 6 words, a setting). Each mode keeps its own place.
+- **Texts:** paste your own, a suggested text, the alphabet, or one of the last 20.
+- **Words, in every mode:** tap a word to hear it, translate it (own vocabulary, built-in dictionary, Google, MyMemory) and add it to the vocabulary.
+- **Vocabulary:** list, search, archive, and flashcards with spaced repetition.
+- **Statistics per skill** (typing, writing cursive, writing print): wrong letters, rating, records, charts.
+- **Shared by all modes:** streak, daily goal, badges, voice, look, text size.
+- **Two looks:** Paper (colour) and E-ink (black and white, no movement), each light and dark.
+- **Copy from the older apps** (Settings › Data): reads their data in the same browser and never changes it.
+- **Backup** to a file, and restore.
+
+Not here yet: EPUB, PDF and web pages, texts from Gemini, the hands picture, writing whole words or texts, the other six vocabulary exercises, the phonetic keyboard, copy mode, sync between devices.
+
+## How it is built
+
+Plain HTML, CSS and JavaScript without a build step. The files in `js/` are classic scripts with one shared scope, loaded in the order in `index.html`, so the page also opens by double-click.
+
+| File | Content |
+|---|---|
+| `js/base.js` | small helpers, days, messages |
+| `js/store.js` | settings, everything that is saved, backup |
+| `js/text.js` | letters and words of a text, splitting into parts, the last 20 texts |
+| `js/dict.js`, `js/hebrew.js`, `js/letters.js` | dictionary; letters and keyboard layout; stroke models and the letter check (copied unchanged) |
+| `js/words.js` | translation, speech, the popup of a word |
+| `js/session.js` | one run: clock and letter counts |
+| `js/suggest.js` | suggested texts: due words, weak letters, all 27 letters |
+| `js/read.js`, `js/type.js`, `js/write.js` | the three modes, all with the same functions: `open leave move restart key refresh position live run` |
+| `js/vocab.js`, `js/progress.js` | vocabulary and flashcards; statistics, progress, badges |
+| `js/import.js` | copying from the older apps |
+| `js/app.js` | tabs, dialogs, settings, keys, start |
+| `sw.js` | offline copy |
+
+Notes for later work:
+
+- **Data is in IndexedDB `hebrew-trainer`,** not in localStorage. All apps on this address share about 5 MB of localStorage, and the older apps do not notice a failed save. Only look and theme are in localStorage.
+- **Release:** raise `APP_VERSION` in `js/base.js` and `VERSION` in `sw.js` together. A new file must be added to `index.html` and `sw.js`.
+- **Ratings** are comparable with the older apps: typing counts parts from 20 letters and gives full speed points at 120 letters/min, writing from 10 letters and at 20 letters/min.
+- **Typing or writing a vocabulary word** without a mistake is counted with the word, but does not move its review date.
+- **Copied entries carry `o: 1`.** Copying again replaces exactly those.
+- **No keys, sync links or personal data in this repository.** It is public.
+- The code comes from `ingoor.github.io` at `c305d27` (reader and typing), `hebrew-writing-trainer` at `85f078c` and the reader repository at `06345e0`. Later changes there are not in here.
+
+## Tests
+
+They need Node, an installed Chrome and `playwright-core`:
+
+```
+npm install --no-save playwright-core
+sh test/all.sh
+```
+
+`node test/server.js` starts a small server to try the app at http://localhost:8765.
+
+## Credits
+
+- Cursive letter shapes: based on the font **Ktav Yad CLM** by Maxim Iorsh, Culmus project, GNU GPL 2. Stroke order after the chart of Behrman House.
+- Letter check: based on the **$P point-cloud recognizer** by R.-D. Vatavu, L. Anthony and J. O. Wobbrock.
+- Icons: Tabler Icons (MIT). Fonts: Assistant and Frank Ruhl Libre (SIL Open Font License), loaded from Google Fonts.

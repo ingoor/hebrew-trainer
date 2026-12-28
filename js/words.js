@@ -1,0 +1,192 @@
+'use strict';
+/* What every word can do in every mode: be translated, be spoken, and be added to the vocabulary. */
+
+/* ---------- translation ---------- */
+const Translate = (() => {
+  const MAX = 3000, pending = new Map();
+  let failHinted = false;
+  const letters = w => [...plain(w)].filter(c => HEB_RE.test(c)).join('');
+  function remember(k, v) {
+    data.tr[k] = v;
+    const keys = Object.keys(data.tr);
+    for (let i = 0; i < keys.length - MAX; i++) delete data.tr[keys[i]];
+    Store.save('tr');
+  }
+  async function get(url) {
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 6000);
+    try { const r = await fetch(url, { signal: ctrl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw new Error('HTTP ' + r.status); return await r.json(); }
+    finally { clearTimeout(timer); }
+  }
+  /* Google first, MyMemory when Google does not answer. Resolves to { e, p?, ... } or null. */
+  function online(text) {
+    const k = text.trim();
+    if (!settings.onlineTranslate || !k) return Promise.resolve(null);
+    if (data.tr[k]) return Promise.resolve(data.tr[k]);
+    if (pending.has(k)) return pending.get(k);
+    const p = (async () => {
+      let res = null, reached = false;
+      try { res = parseGoogle(await get('https://translate.googleapis.com/translate_a/single?client=gtx&sl=iw&tl=en&dt=t&dt=bd&dt=rm&q=' + encodeURIComponent(k))); reached = true; } catch (_) { /* next service */ }
+      if (!res) try {
+        const j = await get('https://api.mymemory.translated.net/get?langpair=he|en&q=' + encodeURIComponent(k)); reached = true;
+        const e = j && j.responseStatus == 200 && j.responseData && j.responseData.translatedText;
+        if (e && !HEB_RE.test(e)) res = { e, src: 'MyMemory' };
+      } catch (_) { /* offline */ }
+      if (res) remember(k, res);
+      else if (!reached && !failHinted) { failHinted = true; hint('Online translation is not available right now. The built-in words are still translated.'); }
+      pending.delete(k);
+      return res;
+    })();
+    pending.set(k, p);
+    return p;
+  }
+  /* One word: own vocabulary, built-in dictionary, online, built-in dictionary without prefixes. Resolves to { e, p, note, src } or null. */
+  async function word(w) {
+    const l = letters(w), own = Vocab.find(w), dict = DICT.get(l);
+    if (own && own.tr) return { e: own.tr, p: dict ? dict.p : '', src: 'My vocabulary' };
+    if (dict) return { e: dict.e, p: dict.p, src: 'Built-in dictionary' };
+    const res = await online(trimWord(w));
+    if (res) {
+      const fits = res.terms && dictMatches(res), note = fits && res.alt && res.alt.length ? (res.pos ? `(${res.pos}) ` : '') + res.alt.join(', ') : '';
+      return { e: res.e, p: res.p ? '≈ ' + res.p : '', note, src: res.src || 'Google Translate' };
+    }
+    const hit = lookupWord(l);
+    return hit ? { e: hit.e, p: hit.p, note: hit.pre ? [...hit.pre].map(c => `${c} ${PREFIX_MEANING[c]}`).join(' + ') + ` · word ${hit.base}` : '', src: 'Built-in dictionary' } : null;
+  }
+  async function sentence(text) {
+    const out = [];
+    for (const c of chunks(text).slice(0, 12)) { const r = await online(c); if (!r) return out.length ? out.join(' ') + ' …' : null; out.push(r.e); }
+    return out.join(' ');
+  }
+  return { word, sentence };
+})();
+/* Long texts in pieces a voice and a translation service can take */
+function chunks(t) {
+  const out = [];
+  for (const c of t.trim().split(/(?<=[.!?…:;׃])\s+|\n+/)) { const l = out[out.length - 1]; if (l && l.length + c.length < 200) out[out.length - 1] = l + ' ' + c; else out.push(c); }
+  return out.flatMap(c => (c.length > 260 ? c.match(/.{1,240}(\s|$)/g) || [c] : [c])).map(c => c.trim()).filter(Boolean);
+}
+
+/* ---------- speech ---------- */
+const hasSpeech = 'speechSynthesis' in window;
+const Voices = {
+  known: [],               // some browsers briefly report an empty list, so the last Hebrew voices are kept
+  hebrew() {
+    if (!hasSpeech) return [];
+    let live = [];
+    try { live = speechSynthesis.getVoices().filter(v => /^(he|iw)([-_]|$)/i.test(v.lang || '')); } catch (_) { /* ignore */ }
+    if (live.length) this.known = live;
+    return this.known;
+  },
+  pick() {
+    const list = this.hebrew();
+    return list.find(v => v.voiceURI === settings.voiceURI) || list.find(v => /natural|online|neural/i.test(v.name)) || list.find(v => v.localService) || list[0] || null;
+  }
+};
+/* Words always play to the end; letter names cut each other off. */
+const Speech = {
+  q: [], cur: null, seq: 0, wd: 0, told: false,
+  letter(ch) {
+    if (!hasSpeech || !LETTER_NAMES[ch]) return;
+    this.q = this.q.filter(x => x.type !== 'letter');
+    if (this.cur && this.cur.type === 'letter') this.stopCurrent();
+    this.q.push({ type: 'letter', text: LETTER_NAMES[ch] });
+    this.pump();
+  },
+  word(text) { if (!hasSpeech || !text) return; this.q.push({ type: 'word', text }); this.pump(); },
+  /* Asked for by the user: starts at once, and says why when it cannot speak */
+  say(text) {
+    this.stopAll();
+    if (!Voices.pick()) { if (!this.told) { this.told = true; hint('No Hebrew voice was found on this device. See Settings › Speech.', true); } return; }
+    for (const c of chunks(text)) this.word(c);
+  },
+  stopAll() { this.q = []; this.stopCurrent(); },
+  stopCurrent() { if (!this.cur) return; this.cur = null; clearTimeout(this.wd); try { speechSynthesis.cancel(); } catch (_) { /* ignore */ } },
+  pump() {
+    if (this.cur || !this.q.length) return;
+    const voice = Voices.pick();
+    if (!voice) { this.q = []; return; }
+    const item = this.q.shift(), id = ++this.seq, u = new SpeechSynthesisUtterance(item.text);
+    u.voice = voice; u.lang = voice.lang; u.rate = settings.rate;
+    item.id = id; item.u = u; this.cur = item;
+    const done = () => { if (this.cur && this.cur.id === id) { this.cur = null; clearTimeout(this.wd); this.pump(); } };
+    u.onend = done; u.onerror = done;
+    this.wd = setTimeout(done, 2500 + item.text.length * 350 / settings.rate);
+    try { if (speechSynthesis.paused) speechSynthesis.resume(); speechSynthesis.speak(u); } catch (_) { done(); }
+  }
+};
+
+/* ---------- the popup of a word or a selected sentence ---------- */
+const WordPop = (() => {
+  const box = $('wordPop');
+  let token = 0, anchor = null;
+  function hide() { token++; box.hidden = true; if (anchor && anchor.classList) anchor.classList.remove('sel'); anchor = null; }
+  function place(r) {
+    box.hidden = false;
+    const w = box.offsetWidth, ht = box.offsetHeight;
+    box.style.left = clamp(r.left + r.width / 2 - w / 2, 8, Math.max(8, innerWidth - w - 8)) + 'px';
+    box.style.top = (r.bottom + ht + 10 < innerHeight ? r.bottom + 8 : Math.max(8, r.top - ht - 8)) + 'px';
+  }
+  const meaning = r => (r ? [r.p && mk('div', 'wp-pron', r.p), mk('div', 'wp-en', r.e), r.note && mk('div', 'wp-note', r.note), mk('div', 'wp-src', r.src)]
+    : [mk('div', 'wp-en', 'No translation found.')]);
+  /* el: the word on the screen; word: with vowel marks; o.ctx: its sentence; o.from: number of the word in the text (adds "Type / Write from here") */
+  async function open(el, word, o = {}) {
+    hide();
+    const t = ++token, w = trimWord(word), he = mk('span', 'wp-he', w); he.lang = 'he'; he.dir = 'rtl';
+    anchor = el; el.classList.add('sel');
+    Speech.say(w);
+    const out = h('div', { className: 'wp-out' }, mk('div', 'wp-en', '…'));
+    const add = button('', async () => { add.disabled = true; await Vocab.add(w, { ctx: o.ctx, src: o.src }); if (t === token) paintAdd(); }, 'small');
+    const paintAdd = () => { const has = !!Vocab.find(w); add.textContent = has ? 'In vocabulary ✓' : 'Add to vocabulary'; add.disabled = has; };
+    paintAdd();
+    const listen = h('button', { type: 'button', className: 'icon-btn small', title: 'Listen again', ariaLabel: 'Listen again', onclick: () => Speech.say(w) }, icon('sound'));
+    box.replaceChildren(h('div', { className: 'wp-top' }, he, listen), out, h('div', { className: 'wp-row' }, add,
+      o.from != null && button('Type from here', () => { hide(); App.setMode('type', o.from); }, 'small'),
+      o.from != null && button('Write from here', () => { hide(); App.setMode('write', o.from); }, 'small')));
+    const r = el.getBoundingClientRect();
+    place(r);
+    const res = await Translate.word(w);
+    if (t !== token) return;
+    out.replaceChildren(...meaning(res).filter(Boolean));
+    place(el.getBoundingClientRect());
+  }
+  async function sentence(rect, text) {
+    hide();
+    const t = ++token, out = mk('div', 'wp-en', '…');
+    Speech.say(text);
+    box.replaceChildren(out, h('div', { className: 'wp-row' }, button('Listen again', () => Speech.say(text), 'small'), button('Close', hide, 'small')));
+    place(rect);
+    const res = await Translate.sentence(text);
+    if (t !== token) return;
+    out.textContent = res || (settings.onlineTranslate ? 'No translation. Check your internet connection.' : 'Sentences are translated online only. You can switch that on in Settings.');
+    place(rect);
+  }
+  document.addEventListener('pointerdown', e => { if (!box.hidden && !box.contains(e.target) && !(e.target.closest && e.target.closest('.w'))) hide(); });
+  document.addEventListener('keydown', e => { if (!box.hidden && e.key !== 'Escape' && !box.contains(e.target)) hide(); }, true);
+  return { open, sentence, hide, get visible() { return !box.hidden; } };
+})();
+
+/* ---------- the line under a text that shows what the last word means (Type and Write) ---------- */
+function meaningLine(el) {
+  let t = 0;
+  return {
+    clear() { t++; el.replaceChildren(); el.hidden = !settings.showMeaning; },
+    prefetch(w) { if (settings.showMeaning && w) Translate.word(w); },
+    async show(w) {
+      const my = ++t;
+      el.hidden = !settings.showMeaning;
+      if (el.hidden) return;
+      const r = await Translate.word(w);
+      if (my !== t) return;
+      const he = mk('bdi', 'ml-he', w); he.lang = 'he';
+      el.replaceChildren(he, ...(r ? [r.p && mk('span', 'ml-pron', r.p), mk('b', null, r.e)].filter(Boolean) : [mk('span', 'muted', 'no translation')]));
+      if (!Vocab.find(w)) el.append(button('+ Vocabulary', async e => { const b = e.currentTarget; b.disabled = true; await Vocab.add(w); b.textContent = 'In vocabulary ✓'; }, 'small quiet'));
+    }
+  };
+}
+
+/* The sentence a word stands in, to keep with the word in the vocabulary */
+function sentenceAround(text, wordNo) {
+  let n = 0;
+  for (const s of text.split(/(?<=[.!?…׃])\s+|\n+/)) { const c = countWords(s); if (wordNo < n + c) return c > 1 && s.length < 300 ? s.trim() : ''; n += c; }
+  return '';
+}

@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en" data-look="paper" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hebrew Trainer</title>
+<meta name="description" content="Read, type and write the same Hebrew text.">
+<meta name="theme-color" content="#fcfcfa">
+<script>
+/* Look and theme before the first paint */
+(function (d) {
+  var g = function (k) { try { return localStorage.getItem('hebrew-trainer.' + k); } catch (e) { return null; } };
+  d.look = g('look') === 'eink' ? 'eink' : 'paper';
+  d.theme = g('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})(document.documentElement.dataset);
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M10.325 4.317c.426 -1.756 2.924 -1.756 3.35 0a1.724 1.724 0 0 0 2.573 1.066c1.543 -.94 3.31 .826 2.37 2.37a1.724 1.724 0 0 0 1.065 2.572c1.756 .426 1.756 2.924 0 3.35a1.724 1.724 0 0 0 -1.066 2.573c.94 1.543 -.826 3.31 -2.37 2.37a1.724 1.724 0 0 0 -2.572 1.065c-.426 1.756 -2.924 1.756 -3.35 0a1.724 1.724 0 0 0 -2.573 -1.066c-1.543 .94 -3.31 -.826 -2.37 -2.37a1.724 1.724 0 0 0 -1.065 -2.572c-1.756 -.426 -1.756 -2.924 0 -3.35a1.724 1.724 0 0 0 1.066 -2.573c-.94 -1.543 .826 -3.31 2.37 -2.37c1 .608 2.296 .07 2.572 -1.065z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.500M12 19.500v1.500M3 12h1.500M19.500 12h1.500M5.600 5.600l1.100 1.100M17.300 17.300l1.100 1.100M5.600 18.400l1.100 -1.100M17.300 6.700l1.100 -1.100"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3h.4a7.500 7.500 0 0 0 7.900 12.500a9 9 0 1 1 -8.300 -12.500z"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 8v-2a2 2 0 0 1 2 -2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/><path d="M16 20h2a2 2 0 0 0 2 -2v-2"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="3" y="3" width="9" height="14" rx="1.5"/><path d="M15 12h4.500a1.500 1.500 0 0 1 1.500 1.500v6a1.500 1.500 0 0 1 -1.500 1.500h-11a1.500 1.500 0 0 1 -1.500 -1.500v0"/><path d="M15 4a5 5 0 0 1 5 5"/><path d="M17.800 7.200l2.200 1.800l1.800 -2.200"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6l-12 12"/><path d="M6 6l12 12"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 12c2 -2.96 0 -7 -1 -8c0 3.038 -1.773 4.741 -3 6c-1.226 1.26 -2 3.24 -2 5a6 6 0 1 0 12 0c0 -1.532 -1.056 -3.94 -2 -5c-1.786 3 -2.791 3 -4 2z"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10l0 .01"/><path d="M10 10l0 .01"/><path d="M14 10l0 .01"/><path d="M18 10l0 .01"/><path d="M6 14l0 .01"/><path d="M18 14l0 .01"/><path d="M10 14l4 .01"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 13a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M15 9a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/><path d="M9 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v14a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14l-4 -4l4 -4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></symbol>
+  <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M19 20h-10.5l-4.21 -4.3a1 1 0 0 1 0 -1.41l10 -10a1 1 0 0 1 1.41 0l5 5a1 1 0 0 1 0 1.41l-9.2 9.3"/><path d="M18 13.3l-6.3 -6.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5l10 -10"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M19.95 11a8 8 0 1 0 -.5 4m.5 5v-5h-5"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M9 5h-2a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-12a2 2 0 0 0 -2 -2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M6 15h-2a1 1 0 0 1 -1 -1v-4a1 1 0 0 1 1 -1h2l3.5 -4.5a.8 .8 0 0 1 1.500 .5v14a.8 .8 0 0 1 -1.500 .5l-3.500 -4.500"/><path d="M15 8a5 5 0 0 1 0 8"/><path d="M17.700 5a9 9 0 0 1 0 14"/></symbol>
+</svg>
+
+<header>
+  <span class="mark" aria-hidden="true" lang="he">א</span>
+  <button type="button" class="btn" id="textBtn">Text ▾</button>
+  <div class="seg" id="modes" role="group" aria-label="Mode">
+    <button type="button" data-mode="read">Read</button><button type="button" data-mode="type">Type</button><button type="button" data-mode="write">Write</button>
+  </div>
+  <span class="head-icons">
+    <button type="button" class="icon-btn" id="themeBtn"></button>
+    <button type="button" class="icon-btn" id="rotateBtn" title="Landscape" aria-label="Landscape" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-rotate"/></svg></button>
+    <button type="button" class="icon-btn" id="fullBtn" title="Full screen" aria-label="Full screen" aria-pressed="false"><svg class="ico" aria-hidden="true"><use href="#i-full"/></svg></button>
+    <button type="button" class="icon-btn" id="setBtn" title="Settings" aria-label="Settings"><svg class="ico" aria-hidden="true"><use href="#i-settings"/></svg></button>
+  </span>
+  <nav id="tabs" aria-label="Pages">
+    <button type="button" data-tab="practice">Practice</button><button type="button" data-tab="vocab">Vocabulary</button><button type="button" data-tab="stats">Statistics</button><button type="button" data-tab="progress">Progress</button>
+  </nav>
+</header>
+
+<main>
+  <div id="status" role="status" hidden></div>
+  <section class="tab" id="tab-practice">
+    <div class="docbar">
+      <button type="button" id="chip"></button>
+      <button type="button" id="docTitle" dir="auto" title="Choose another text"></button>
+      <span class="sizes"><button type="button" class="icon-btn" data-size="-2" title="Smaller text" aria-label="Smaller text">A−</button><button type="button" class="icon-btn" data-size="2" title="Larger text" aria-label="Larger text">A+</button></span>
+      <span class="pos"><button type="button" class="icon-btn" id="prevBtn" title="Back" aria-label="Back">‹</button><span id="posText" aria-live="off"></span><button type="button" class="icon-btn" id="nextBtn" title="Next" aria-label="Next">›</button></span>
+    </div>
+
+    <div class="stagebox">
+      <div id="readView" class="view"><div id="reader" lang="he" dir="rtl" tabindex="0" aria-label="Text"></div></div>
+
+      <div id="typeView" class="view" hidden>
+        <div id="typeOrig" class="field orig" lang="he" dir="rtl"></div>
+        <div id="typed" class="field typed" lang="he" dir="rtl"></div>
+        <div id="typeMeaning" class="meaning" aria-live="polite"></div>
+        <div id="kbWrap"><div id="kb" class="kb" aria-label="Keyboard"></div></div>
+      </div>
+
+      <div id="writeView" class="view" hidden>
+        <div class="tops"><div id="writeOrig" class="field orig" lang="he" dir="rtl"></div>
+          <div id="written" class="written" aria-label="Your handwriting"></div></div>
+        <div class="work">
+          <div class="panel model-panel">
+            <div class="panel-head"><span id="modelPrint" lang="he"></span><span id="modelName" class="muted"></span><span id="strokeCount" class="muted"></span>
+              <button type="button" class="icon-btn" id="replayBtn" title="Show the stroke order" aria-label="Show the stroke order"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg></button></div>
+            <div class="stage"><div class="frame"><svg id="modelSvg" viewBox="0 -122 240 358" aria-hidden="true"></svg></div></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head pad-head">
+              <button type="button" class="icon-btn" id="undoLetterBtn" title="The last letter was wrong" aria-label="The last letter was wrong"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+              <button type="button" class="icon-btn" id="undoBtn" title="Undo the last stroke" aria-label="Undo the last stroke"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></button>
+              <button type="button" class="icon-btn" id="clearPadBtn" title="Clear" aria-label="Clear"><svg class="ico" aria-hidden="true"><use href="#i-eraser"/></svg></button>
+              <button type="button" class="btn small primary" id="checkBtn">Check</button>
+            </div>
+            <div class="stage"><div class="pad-frame" id="padFrame"><svg id="padSvg" preserveAspectRatio="none" aria-hidden="true"></svg><canvas id="padInk" aria-label="Writing pad"></canvas></div></div>
+          </div>
+        </div>
+        <div class="foot"><div id="result" aria-live="polite"></div><div id="writeMeaning" class="meaning" aria-live="polite"></div></div>
+      </div>
+
+      <div id="cardWrap" hidden><div id="cardIn" class="card center" role="status"></div></div>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="icon-btn" id="restartBtn" title="Start again (Ctrl+Enter)" aria-label="Start again"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <button type="button" class="icon-btn" id="pauseBtn" title="Pause (Esc)" aria-label="Pause"><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg></button>
+      <span id="clock">00:00</span><span id="live"></span>
+      <span class="tools">
+        <button type="button" class="btn small" id="kbBtn" data-for="type">Keyboard</button><button type="button" class="btn small" id="heatBtn" data-for="type">Weak letters</button>
+        <button type="button" class="btn small" id="modelBtn" data-for="write">How to write</button><button type="button" class="btn small" id="outlineBtn" data-for="write">Outline</button>
+        <select id="scriptSel" data-for="write" aria-label="Script"><option value="cursive">Cursive</option><option value="print">Print</option></select>
+      </span>
+    </div>
+  </section>
+  <section class="tab page" id="tab-vocab" hidden><div id="vocabBox" class="col"></div></section>
+  <section class="tab page" id="tab-stats" hidden><div id="statsBox" class="col"></div></section>
+  <section class="tab page" id="tab-progress" hidden><div id="progressBox" class="col"></div></section>
+</main>
+
+<div id="wordPop" hidden></div>
+
+<dialog id="textDlg" aria-labelledby="textH">
+  <div class="dlg-head"><h2 id="textH">Choose a text</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="row wrap"><button type="button" class="btn primary" id="suggestBtn">Suggested text</button><button type="button" class="btn" id="alphaBtn">Alphabet</button></div>
+  <form id="pasteForm"><label for="pasteIn">Your own text</label><textarea id="pasteIn" rows="4" dir="rtl" lang="he" spellcheck="false"></textarea>
+    <div class="row wrap"><button type="submit" class="btn">Open this text</button><button type="button" class="btn quiet" id="clipBtn">Paste from clipboard</button><span id="pasteMsg" class="bad" aria-live="polite"></span></div></form>
+  <h3>Last texts</h3>
+  <ul id="textList"></ul>
+</dialog>
+<dialog id="setDlg" aria-labelledby="setH">
+  <div class="dlg-head"><h2 id="setH">Settings</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div id="setBody"></div>
+</dialog>
+<dialog id="askDlg"><div id="askBody"></div></dialog>
+<dialog id="lookDlg" aria-labelledby="lookH">
+  <h2 id="lookH">Hebrew Trainer</h2>
+  <p>Read, type and write the same Hebrew text. Which look fits your screen? You can change it later in Settings.</p>
+  <div class="looks">
+    <button type="button" data-look="paper"><span class="pv pv-paper" lang="he" aria-hidden="true">שלום</span><b>Paper</b><span class="muted">Colour, for a computer or phone</span></button>
+    <button type="button" data-look="eink"><span class="pv pv-eink" lang="he" aria-hidden="true">שלום</span><b>E-ink</b><span class="muted">Black and white, for a Boox</span></button>
+  </div>
+</dialog>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script defer src="js/base.js"></script>
+<script defer src="js/store.js"></script>
+<script defer src="js/text.js"></script>
+<script defer src="js/dict.js"></script>
+<script defer src="js/hebrew.js"></script>
+<script defer src="js/letters.js"></script>
+<script defer src="js/words.js"></script>
+<script defer src="js/session.js"></script>
+<script defer src="js/suggest.js"></script>
+<script defer src="js/progress.js"></script>
+<script defer src="js/read.js"></script>
+<script defer src="js/type.js"></script>
+<script defer src="js/write.js"></script>
+<script defer src="js/vocab.js"></script>
+<script defer src="js/import.js"></script>
+<script defer src="js/app.js"></script>
+</body>
+</html>
