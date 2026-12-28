@@ -182,6 +182,10 @@ const Sync = (() => {
     const e = j && j.error;
     throw new Error(e === 'key' ? 'The sheet refused the secret key. Connect again with a new link.' : e === 'busy' ? 'The sheet is busy. The app tries again by itself.' : e === 'restart' ? 'restart' : 'The script in the sheet reported a problem' + (j && j.message ? ': ' + j.message : '.'));
   }
+  /* The scripts of the older apps look alike and also say "ok", but they keep nothing of this app. Only the right one sends now and more. */
+  const checkScript = (j, my) => { if (typeof j.now === 'number' && typeof j.more === 'number') return;
+    my.fullAt = 0;                                         // when the right script is back, everything is sent and compared again
+    throw new Error('The sheet runs the script of another app, so nothing is saved there. Put the script of the Hebrew Trainer back and deploy it as a new version: Settings › Setup guide.'); };
   const offline = e => !navigator.onLine || e.name === 'TypeError' || e.name === 'TimeoutError' || e.name === 'AbortError';
 
   async function run(full) {
@@ -210,7 +214,7 @@ const Sync = (() => {
         }
         const t0 = now();
         let j;
-        try { j = await post({ key: my.key, dev: dev(), uid: my.uid, since, items: [...items.values()] }, 9e4); } catch (e) { for (const y of kinds) my.dirty[y] = 1; throw e; }
+        try { j = await post({ key: my.key, dev: dev(), uid: my.uid, since, items: [...items.values()] }, 9e4); checkScript(j, my); } catch (e) { for (const y of kinds) my.dirty[y] = 1; throw e; }
         if (z() !== my) return;
         const off = j.now - (t0 + now()) / 2; my.off = Math.abs(off) > 1e4 ? Math.round(off) : 0;
         /* While a word is on screen in the trainer, only send. The changes of other devices follow right after. */
