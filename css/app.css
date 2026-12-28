@@ -1,16 +1,17 @@
 /* Two looks (data-look on <html>): paper, in the colours of the Hebrew Reader, and eink, black and white without movement.
-   Each has a light and a dark theme. Everything below the variables is shared. */
+   Each has a light and a dark theme. Everything below the variables is shared.
+   --outline (the letter to trace) and --ghost (the model letter) need at least 3:1 against --paper in the paper look: colour e-ink (Boox Tab XC) dithers paler tones away. */
 :root {
   --bg: #e4e3dd; --paper: #fcfcfa; --bar: #fcfcfa; --ink: #191b1c; --mut: #5c6266; --acc: #0e5c53; --on-acc: #fcfcfa; --soft: #0e5c531a; --line: #d2d1ca; --strong: #8d908c;
   --hl: #f6dd93; --hl-ink: #191b1c; --bad: #9c3024; --on-bad: #fff; --bad-soft: #9c30241f; --good-soft: #cfe6d8; --warn-soft: #f6dd93; --crit-soft: #efc3bb;
-  --guide: #b9b8b0; --guide-strong: #7b7d79; --ghost: #dddcd5; --outline: #e2e0d8;
+  --guide: #b9b8b0; --guide-strong: #7b7d79; --ghost: #8c8c86; --outline: #8c8c86;
   --b: 1px; --r: 8px; --tap: 40px; --fs: 28px; --move: .15s;
   --ui: Assistant, "Segoe UI", system-ui, sans-serif; --he: "Frank Ruhl Libre", "Noto Serif Hebrew", "Times New Roman", serif; --he-ui: Assistant, "Segoe UI", "Noto Sans Hebrew", Arial, sans-serif;
 }
 :root[data-theme="dark"] {
   --bg: #121517; --paper: #1b1f21; --bar: #1b1f21; --ink: #e7e8e4; --mut: #a3aaad; --acc: #5bc9b6; --on-acc: #10211f; --soft: #5bc9b622; --line: #2f3537; --strong: #667074;
   --hl: #6d5a1f; --hl-ink: #fff; --bad: #e68a7e; --on-bad: #2a0f0b; --bad-soft: #e68a7e26; --good-soft: #1f4636; --warn-soft: #5a4a16; --crit-soft: #5e2a23;
-  --guide: #454d50; --guide-strong: #808a8e; --ghost: #30373a; --outline: #30373a;
+  --guide: #454d50; --guide-strong: #808a8e; --ghost: #727b7f; --outline: #727b7f;
 }
 :root[data-look="eink"] {
   --bg: #fff; --paper: #fff; --bar: #fff; --ink: #000; --mut: #444; --acc: #000; --on-acc: #fff; --soft: transparent; --line: #000; --strong: #000;
