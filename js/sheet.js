@@ -14,7 +14,7 @@ function writeRoom() {
     const cs = getComputedStyle(el), nav = el.id === 'pageNav' && settings.writeUnit === 'text';      // its place is kept, also with one page
     if (nav) height -= 46 + gap; else if (cs.display !== 'none') height -= (el.id === 'written' ? parseFloat(cs.minHeight) || 0 : el.offsetHeight) + gap;
   }
-  if (settings.writeUnit !== 'letter' && getComputedStyle($('written')).display === 'none') height -= 54;      // the buttons of a wrong letter
+  if (settings.writeUnit === 'word' && getComputedStyle($('written')).display === 'none') height -= 54;      // the buttons of a wrong letter
   return { width: panel.clientWidth, height: Math.max(80, height) };
 }
 /* "How to write it" stands beside the writing box: same top, same height, and with one row also the same lines. pad: space above and below the row */
@@ -36,6 +36,7 @@ const makeSheet = H => {
 
   const cellW = ch => { const L = LETTERS[ch]; return L ? Math.min(240, Math.max(110, Math.ceil(L.w + 60))) : 140; };
   const pageCells = () => (pages[page] ? pages[page].cells : []);
+  const pageDone = () => pageCells().length > 0 && pageCells().every(k => cells[k].st === 'ok');
   const open = c => c.st === 'empty' || c.st === 'wrong';
 
   /* ---------- which letters, and where ---------- */
@@ -106,20 +107,21 @@ const makeSheet = H => {
       const all = words.map(w => pack(r.width / sc, w));                  // the box fits the longest word and stays the same for the others
       r.width = Math.min(r.width, (Math.max(0, ...all.flat().map(x => x.width)) + 2 * PAD) * sc);
       r.height = Math.min(r.height, Math.max(...all.map(rows => rows.reduce((a, x) => a + x.h + ROW_GAP, -ROW_GAP)), 0) * sc + 2 * PAD * sc);
-    } else {                                   // whole text: a steady size, about 70-100 px between the lines on a tablet
-      sc = clamp(r.height / 620, 0.55, 1.3);
+    } else {                                   // whole text: as many rows as fit
+      const ROW = LINES_Y1 - LINES_Y0, rowsAt = n => r.height / (n * ROW + (n - 1) * ROW_GAP + 2 * PAD);      // the scale at which n rows fill the height
+      sc = Math.min(clamp(r.height / 620, 0.55, 1.3), rowsAt(1));
       if (r.width / sc < 420) sc = r.width / 420;
-      const tallest = Math.max(...pack(r.width / sc).map(x => x.h), 0);   // one row must always fit
-      if (tallest && tallest * sc > r.height - 2 * PAD * sc) sc = r.height / (tallest + 2 * PAD);
-      const two = r.height / (2 * tallest + ROW_GAP + 2 * PAD);          // room for two rows, as long as they stay large enough to write in
-      if (two < sc && tallest * two > 130) sc = two;
+      if (rowsAt(2) < sc && ROW * rowsAt(2) > 85) sc = rowsAt(2);       // at least two rows, as long as they stay large enough to write in
       sc *= settings.writeSize / 100;
       P = paginate(pack(r.width / sc), r.height / sc);
+      let n = 1; while (rowsAt(n + 1) >= sc) n++;
+      if (P.length > 1 && rowsAt(n + 1) >= sc * 0.85) { sc = rowsAt(n + 1) * 0.999; P = paginate(pack(r.width / sc), r.height / sc); }      // slightly smaller letters, and one row more instead of an empty strip
       r.height = Math.min(r.height, (Math.max(...P.map(p => p.h), 0) + 2 * PAD) * sc);
     }
     r.width = Math.max(r.width + ZOOM_W, 2 * ZOOM_W); r.height = Math.max(r.height, ZOOM_W);
     boxSize(r.width + EDGE, r.height + EDGE, PAD * sc);
     Wu = r.width / sc; Hu = r.height / sc;
+    const before = pages.length;
     pages = P.map((pg, pi) => {
       const ks = [];
       let y = PAD;
@@ -137,6 +139,7 @@ const makeSheet = H => {
       ks.forEach(k => { cells[k].page = pi; });
       return { cells: ks };
     });
+    if (before && before !== pages.length && cells.some(c => c.st !== 'ok')) page = cells.find(c => c.st !== 'ok').page || 0;      // another size: the page you are on now
     page = clamp(page, 0, Math.max(0, pages.length - 1));
     box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
     svg.setAttribute('viewBox', `0 0 ${Wu.toFixed(1)} ${Hu.toFixed(1)}`);
@@ -209,13 +212,14 @@ const makeSheet = H => {
   function updateNav() {
     navEl.hidden = !(settings.writeUnit === 'text' && pages.length > 1);
     if (navEl.hidden) return;
-    const wrongOn = new Set(cells.filter(c => c.st === 'wrong').map(c => c.page + 1));
-    $('pageInfo').textContent = `Page ${pages.length ? page + 1 : 0} of ${pages.length}` + (wrongOn.size ? ` · wrong letters on page ${[...wrongOn].join(', ')}` : '');
+    $('pageInfo').textContent = `Page ${pages.length ? page + 1 : 0} of ${pages.length}`;
+    const done = pageDone();                                 // turning pages only when every box here is right
+    for (const id of ['pageBack', 'pageNext']) $(id).style.visibility = done ? '' : 'hidden';
     $('pageBack').disabled = page <= 0;
     $('pageNext').disabled = page >= pages.length - 1;
   }
   function goPage(n) {
-    clearTimeout(checkTimer);
+    clearTimeout(checkTimer); clearTimeout(advanceTimer);
     const p = clamp(n, 0, pages.length - 1);
     if (p === page) return;
     page = p; render(); focusChanged(); updateButtons(); idle();
@@ -263,7 +267,7 @@ const makeSheet = H => {
     if (wrong) { wrongResult(wrong); return; }
     H.say(...[mk('span', 'msg-idle', settings.writeUnit === 'word'
       ? `Write each letter of the word in its box, right to left (${cells.length} letter${cells.length === 1 ? '' : 's'}).`
-      : `Write each letter in its box, right to left. ${pages.length > 1 ? 'Tap Next for the next page; the' : 'The'} text is checked when every box is written.`)]);
+      : 'Write from right to left. The check comes when all boxes here are full.')]);
   }
   function wrongResult(n) {
     H.say(...[mk('span', 'msg bad', `${n} letter${n === 1 ? '' : 's'} wrong.`),
@@ -335,22 +339,20 @@ const makeSheet = H => {
   box.addEventListener('touchstart', e => { if (e.cancelable && !(e.target.closest && e.target.closest('button'))) e.preventDefault(); }, { passive: false });
   if ('ResizeObserver' in window) { const o = new ResizeObserver(() => layout()); o.observe($('padPanel')); o.observe($('writeOrig')); }
 
-  /* All boxes written and the pen rests: check (Whole text: a full page turns to the next page first). */
+  /* All boxes on the screen written and the pen rests: check */
   function scheduleCheck() {
     clearTimeout(checkTimer);
     if (settings.autoCheck === 'off' || last < 0) return;
     const c = cells[last], need = LETTERS[c.ch] ? LETTERS[c.ch].strokes.length : 1;
     const delay = +settings.autoCheck * 1000 * (c.strokes.length >= need ? 1 : 2.5);
-    const filled = x => x.st === 'ink' || x.st === 'ok';
-    if (cells.every(filled)) checkTimer = setTimeout(check, delay);
-    else if (settings.writeUnit === 'text' && pageCells().every(k => filled(cells[k])) && page < pages.length - 1) checkTimer = setTimeout(() => goPage(page + 1), delay);
+    if (!pageCells().some(k => open(cells[k]))) checkTimer = setTimeout(check, delay);
   }
 
   /* ---------- checking ---------- */
   function check() {
     clearTimeout(checkTimer);
     if (activeId !== null) return;
-    const todo = cells.filter(c => c.st === 'ink');
+    const todo = pageCells().map(k => cells[k]).filter(c => c.st === 'ink');
     if (!todo.length) { hint(cells.some(c => c.st === 'wrong') ? 'Rewrite the marked boxes first.' : 'Write the letters in the boxes first.'); return; }
     let wrong = 0;
     for (const c of todo) {
@@ -375,13 +377,13 @@ const makeSheet = H => {
     if (!c || c.st !== 'wrong') return;
     H.flip(c.i, c.ch, c.best || '?', true);
     c.st = 'ok'; c.self = true;
-    if (!cells.some(open) && cells.some(x => x.st === 'ink')) check(); else settle();      // letters written again meanwhile are still to be checked
+    if (!pageCells().some(j => open(cells[j])) && pageCells().some(j => cells[j].st === 'ink')) check(); else settle();      // letters written again meanwhile are still to be checked
   }
   /* After a check or an override: store the correct letters, move on when everything is right. */
   function settle() {
     for (const c of cells) if (c.st === 'ok') H.ink[c.i] = c.strokes.map(s => s.map(p => [p[0], p[1]]));
-    const wrong = cells.filter(c => c.st === 'wrong').length, openN = cells.filter(open).length;
-    if (!openN) {                               // the word / the text is right
+    const wrong = cells.filter(c => c.st === 'wrong').length, left = cells.some(c => c.st !== 'ok');
+    if (!left) {                               // the word / the text is right
       if (settings.writeUnit === 'word') {
         const wd = H.m.words[scopeWord];
         H.pos = wd ? wd.end : H.pos; H.skip();
@@ -399,10 +401,13 @@ const makeSheet = H => {
       const first = cells.find(c => c.st !== 'ok');
       H.pos = first ? first.i : H.m.targets.length;
       H.changed();
-      if (wrong && !pageCells().some(k => cells[k].st === 'wrong')) { const p = cells.find(c => c.st === 'wrong').page; if (p != null) page = p; }
     } else H.changed();
     render(); focusChanged(); updateButtons();
-    if (wrong) wrongResult(wrong); else idle();
+    if (wrong) wrongResult(wrong);
+    else if (settings.writeUnit === 'text' && pageDone()) {      // everything here is right: the next page follows by itself
+      H.say(mk('span', 'msg ok', 'Correct!'));
+      clearTimeout(advanceTimer); advanceTimer = setTimeout(() => { const c = cells.find(x => x.st !== 'ok'); if (c) goPage(c.page); }, 1100);
+    } else idle();
   }
 
   /* ---------- buttons ---------- */

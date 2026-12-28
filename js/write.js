@@ -373,7 +373,7 @@ const WriteMode = (() => {
   });
   function controls() {
     const v = $('writeView'), model = multi() ? settings.showModelMulti : settings.showModel;
-    v.classList.toggle('no-model', !model); v.classList.toggle('pad-left', settings.padSide === 'left'); v.classList.toggle('multi', multi());
+    v.classList.toggle('no-model', !model); v.classList.toggle('pad-left', settings.padSide === 'left'); v.classList.toggle('multi', multi()); v.classList.toggle('whole', settings.writeUnit === 'text');
     v.style.setProperty('--wt', settings.writeText + 'px');
     $('textDownBtn').disabled = settings.writeText <= RANGES.writeText[0]; $('textUpBtn').disabled = settings.writeText >= RANGES.writeText[1];
     $('padStage').hidden = multi(); $('sheetStage').hidden = !multi(); $('pageNav').hidden = settings.writeUnit !== 'text'; $('undoLetterBtn').hidden = multi();
