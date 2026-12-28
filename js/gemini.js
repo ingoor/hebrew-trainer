@@ -18,9 +18,10 @@ const Gemini = (() => {
    'Put each paragraph, or each line of a dialogue, in its own entry.';
   const any = a => a[Math.floor(Math.random() * a.length)], hebWords = t => (t.match(/[א-ת][\u0591-\u05c7א-ת"'׳״־-]*/g) || []).length;
   const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (_) { return ''; } };
-  const setKey = v => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (_) { hint('The key could not be saved in this browser.', true); } };
+  const setKey = v => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); return true; } catch (_) { return false; } };
+  const typedKey = () => ($('genKey') ? $('genKey').value.trim() : ''), keyLike = k => /^[\x21-\x7e]+$/.test(k);
   const words = () => data.vocab.filter(v => !v.archived);
-  let ctl = null, sug = null;                 // sug: a suggested text is wanted; { ids: words it should use, or null }
+  let ctl = null, sug = null, edit = false;   // edit: another key is being entered; sug: a suggested text is wanted; { ids: words it should use, or null }
   /* The words to review first; after a round of training the words of that round */
   function wanted(n) {
     const first = sug.ids ? words().filter(v => sug.ids.includes(v.id)) : Vocab.toPractise();
@@ -45,8 +46,9 @@ const Gemini = (() => {
   }
   /* A problem that another model may not have: its allowance is used up, or it is busy or withdrawn */
   const skip = status => status === 429 || status === 404 || status >= 500;
+  const badKey = (status, msg) => status === 401 || /API.?key/i.test(msg);
   function problem(status, msg) {
-    if (/API.?key/i.test(msg) || status === 401) return 'The API key was not accepted. Check it and paste it again.';
+    if (badKey(status, msg)) return 'The API key was not accepted. Check it and paste it again.';
     if (status === 403) return 'This API key may not use Gemini. Create a new key in Google AI Studio.';
     if (status === 429) return 'The free allowance is used up for now. Try again in a minute, or tomorrow if the daily limit is reached.';
     if (status === 404) return 'The Gemini models this app knows are no longer available.';
@@ -67,7 +69,7 @@ const Gemini = (() => {
         if (r.ok || !skip(r.status)) break;
         console.warn(model, 'answer', r.status);
       }
-      if (!r.ok) { let j = await r.json().catch(() => ({})); if (Array.isArray(j)) j = j[0] || {}; throw fail(problem(r.status, (j.error && j.error.message) || '')); }
+      if (!r.ok) { let j = await r.json().catch(() => ({})); if (Array.isArray(j)) j = j[0] || {}; const m = (j.error && j.error.message) || ''; throw Object.assign(fail(problem(r.status, m)), { key: badKey(r.status, m) }); }
       const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '', text = '', stop = '';
       const line = l => {
         if (!l.startsWith('data:')) return;
@@ -106,22 +108,34 @@ const Gemini = (() => {
       f('', !sug && check('genVocab', `Use words from my vocabulary (${nw})`, !nw), check('genNikud', 'Vowel marks')),
       !sug && f('Topic', h('input', { type: 'text', id: 'genTopic', maxLength: 200, value: topic, placeholder: 'Leave empty for a surprise', ariaLabel: 'Topic' })),
       f('Model', h('select', { ariaLabel: 'Model', onchange: e => { settings.genModel = e.target.value; saveSettings(); } }, MODELS.map(([v, t]) => h('option', { value: v, selected: v === settings.genModel }, t)))),
-      ...(key ? [] : [h('p', {}, mk('b', null, 'Once on each device: '), 'get a free key from Google. Open ', h('a', { href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener' }, 'Google AI Studio'), ', sign in, press “Create API key” if there is none, copy it and paste it here. ', button('Guide', () => Guide.open('gemini'), 'small')),
-        f('API key', h('input', { type: 'password', id: 'genKey', autocomplete: 'off', spellcheck: false, placeholder: 'Paste your Gemini API key', ariaLabel: 'API key' })),
+      key && !edit && f('API key', mk('span', null, 'Saved on this device'), button('Change key', () => { edit = true; render(); $('genKey').focus(); }, 'small'), button('Remove key', forget, 'small')),
+      ...(key && !edit ? [] : [!key && h('p', {}, mk('b', null, 'Once on each device: '), 'get a free key from Google. Open ', h('a', { href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener' }, 'Google AI Studio'), ', sign in, press “Create API key” if there is none, copy it and paste it here. ', button('Guide', () => Guide.open('gemini'), 'small')),
+        f('API key', h('input', { type: 'password', id: 'genKey', autocomplete: 'off', spellcheck: false, placeholder: key ? 'Paste the new key' : 'Paste your Gemini API key', ariaLabel: 'API key' }),
+          button('Save key', saveKey, 'small'), key && button('Cancel', () => { edit = false; hint2('genMsg', ''); render(); }, 'small')),
         h('p', { className: 'muted' }, 'The key is kept in this browser and sent only to Google. Google may use free requests to improve its products.')])].filter(Boolean));
-    $('genForget').hidden = !key;
+  }
+  /* The key is stored as soon as it is entered, whether or not a text can be written now */
+  function saveKey() {
+    const k = typedKey(), no = !k ? 'Enter your API key first.' : !keyLike(k) ? 'This does not look like an API key.' : !setKey(k) ? 'The key could not be saved in this browser.' : '';
+    hint2('genMsg', no); if (no) { $('genKey').focus(); return; }
+    edit = false; render(); $('genStat').textContent = 'API key saved on this device.';
+  }
+  async function forget() {
+    if (!await ask('Remove the API key?', ['It is removed from this browser. You can paste it again later.'], 'Remove')) return;
+    setKey(''); edit = false; hint2('genMsg', ''); $('genStat').textContent = ''; render();
   }
   async function write() {
     if (ctl) return;
-    const typed = $('genKey') ? $('genKey').value.trim() : '', key = getKey() || typed, msg = t => hint2('genMsg', t), stat = t => { $('genStat').textContent = t; };
+    const typed = typedKey(), old = getKey(), key = typed || old, msg = t => hint2('genMsg', t), stat = t => { $('genStat').textContent = t; };
     msg('');
     if (!key) { msg('Enter your API key first.'); $('genKey').focus(); return; }
-    if (!/^[\x21-\x7e]+$/.test(key)) { msg('This does not look like an API key.'); return; }
+    if (!keyLike(key)) { msg('This does not look like an API key.'); return; }
+    const kept = !typed || setKey(typed); edit = false;
     ctl = new AbortController(); $('genGo').disabled = true; $('genBody').hidden = !!sug; stat('Gemini is thinking…');
     let shown = 0;
     try {
       const t = await call(key, $('genTopic') ? $('genTopic').value.trim() : '', s => { const now = Date.now(); if (now - shown < 1500) return; shown = now; stat(`Writing… ${hebWords(s)} of about ${settings.genWords} words`); }, () => stat('Trying another Gemini model…'));
-      if (typed && !getKey()) setKey(typed);
+      if (!kept) hint('The key could not be saved in this browser.', true);
       if (t.title) { data.genTitles = [plain(t.title), ...data.genTitles].slice(0, 20); Store.save('genTitles'); }
       const html = h('div', {}, t.title && h('h2', {}, t.title), t.paragraphs.map(p => h('p', {}, p))).innerHTML, x = Docs.openHtml(html, { src: 'gemini', title: t.title || 'Text by Gemini' });
       if (!x) throw fail('The text has no Hebrew in it. Try again.');
@@ -130,14 +144,20 @@ const Gemini = (() => {
       if (sug && inText) hint(`${plural(inText, 'word')} from your vocabulary in this text.`);
       if (t.model !== settings.genModel) hint(`Written by ${MODELS.find(m => m[0] === t.model)[1].split(':')[0]}, because your chosen model was not available.`);
     } catch (e) {
+      /* Google refused the key: a new one is dropped again, a saved one stays until it is replaced */
+      if (e.key) { if (typed) setKey(old); edit = true; }
       if (ctl.signal.aborted) msg(ctl.signal.reason === 'idle' ? 'Gemini did not answer in time. Try again.' : '');
       else { console.warn('Gemini', e.name); msg(e.mine ? e.message : e instanceof TypeError ? 'No connection to Gemini. Check your internet connection.' : 'The text could not be written. Try again.'); }
     } finally { ctl = null; $('genGo').disabled = false; stat(''); if ($('genDlg').open) render(); }
   }
   $('genForm').addEventListener('submit', e => { e.preventDefault(); write(); });
-  $('genForget').addEventListener('click', async () => { if (await ask('Remove the API key?', ['It is removed from this browser. You can paste it again later.'], 'Remove')) { setKey(''); render(); } });
+  $('genDlg').addEventListener('close', () => {
+    /* Pasted for the first time and closed without a button: kept as well */
+    const k = typedKey(); if (!ctl && !getKey() && keyLike(k) && setKey(k)) hint('API key saved on this device.');
+    if ($('setDlg').open) Settings.render();
+  });
   $('genDlg').addEventListener('close', () => { if (ctl && !$('genDlg').open) ctl.abort('closed'); });
   $('genSingle').addEventListener('click', () => { $('genDlg').close(); App.singleWords(); });
-  function show(s) { if (ctl) return; sug = s; hint2('genMsg', ''); $('genStat').textContent = ''; render(); if (!$('genDlg').open) openDialog($('genDlg')); }
+  function show(s) { if (ctl) return; sug = s; edit = false; hint2('genMsg', ''); $('genStat').textContent = ''; render(); if (!$('genDlg').open) openDialog($('genDlg')); }
   return { get ready() { return !!getKey(); }, open() { show(null); }, suggest(ids = null) { show({ ids }); if (getKey()) write(); } };
 })();
