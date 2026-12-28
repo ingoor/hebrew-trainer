@@ -2,6 +2,9 @@
 /* What changed, for Settings › About. Every release adds an entry at the top: v = APP_VERSION, short = one line below the version,
    all = every change, for the Change Log. About shows the first 10; older entries can be deleted here. */
 const CHANGES = [
+  { v: '0.4.13', short: 'Vocabulary: “Exit” stays in view during an exercise.', all: [
+    'The top row of an exercise, with Undo, Exit and the progress, stays in view while the page scrolls.',
+    '“Stop” is now called “✕ Exit”. As before, the answers given so far are kept.'] },
   { v: '0.4.12', short: 'A word is translated as it is meant in its sentence.', all: [
     'A tapped word shows its meaning in the sentence first. Your vocabulary, the dictionary or other meanings follow below.',
     'The same meaning appears in Type and Write, and while pointing at a word.',
