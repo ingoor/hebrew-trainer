@@ -3,9 +3,30 @@
    ink and the pen rests, or with Check, every box is checked; you rewrite only the wrong ones. From the Writing Trainer.
    Strokes are kept per box in letter units (top line y=0, baseline y=100), like on the single writing pad.
    H is the writing mode: the text (m), the place in it (pos), the run, and what happens after a letter or a word. */
+/* The room for the writing box: what the rows above and below it leave free in their panel. The box is then made as large as
+   what is written in it, so that it stays right below the text to copy. The strip with your handwriting takes the rest. */
+const ZOOM_W = 46;      // the zoom button has the upper left corner of the box for itself
+function writeRoom() {
+  const panel = $('padPanel'), gap = parseFloat(getComputedStyle(panel).rowGap) || 0;
+  let height = panel.clientHeight;
+  for (const el of panel.children) {
+    if (el.id === 'padBox') continue;
+    const cs = getComputedStyle(el), nav = el.id === 'pageNav' && settings.writeUnit === 'text';      // its place is kept, also with one page
+    if (nav) height -= 46 + gap; else if (cs.display !== 'none') height -= (el.id === 'written' ? parseFloat(cs.minHeight) || 0 : el.offsetHeight) + gap;
+  }
+  return { width: panel.clientWidth, height: Math.max(80, height) };
+}
+/* "How to write it" stands beside the writing box: same top, same height, and with one row also the same lines. pad: space above and below the row */
+function boxSize(width, height, pad = 0) {
+  const box = $('padBox'), head = $('modelStage').previousElementSibling, h = Math.floor(height) + 'px';
+  box.style.width = Math.floor(width) + 'px'; box.style.height = $('modelStage').style.height = h;
+  $('modelStage').style.paddingBlock = pad.toFixed(1) + 'px';
+  const gap = parseFloat(getComputedStyle($('padPanel')).rowGap) || 0;
+  head.style.marginTop = Math.max(0, box.getBoundingClientRect().top - $('padPanel').getBoundingClientRect().top - head.offsetHeight - gap) + 'px';
+}
 const makeSheet = H => {
   const multi = () => settings.writeUnit !== 'letter';
-  const stage = $('sheetStage'), box = $('sheet'), svg = $('sheetSvg'), canvas = $('sheetInk'), ctx = canvas.getContext('2d');
+  const box = $('sheet'), svg = $('sheetSvg'), canvas = $('sheetInk'), ctx = canvas.getContext('2d');
   const btnLayer = $('sheetBtns'), navEl = $('pageNav');
   const CELL_GAP = 10, WORD_GAP = 60, ROW_GAP = 18, PAD = 10;
   let cells = [], pages = [], page = 0, sc = 1, Wu = 400, Hu = 300, dpr = 1, rect = null;
@@ -68,18 +89,22 @@ const makeSheet = H => {
   }
   function layout() {
     if (!H.m || !multi() || activeId !== null) return;
-    const r = stage.getBoundingClientRect();
-    if (!r.width || !r.height) return;
+    const room = writeRoom(), EDGE = 4;            // the border of the box, both sides
+    if (!room.width) return;
+    const r = { width: room.width - EDGE - ZOOM_W, height: room.height - EDGE };
     dpr = window.devicePixelRatio || 1;
     let P = [];
     if (settings.writeUnit === 'word') {             // one size for the whole text: as big as its longest word allows
       const words = H.m.words.map(wordCells);
-      for (const s of [2.4, 2.1, 1.85, 1.65, 1.45, 1.3, 1.15, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.42, 0.35, 0.3]) {
-        sc = s;
-        if (words.every(w => { const p = paginate(pack(r.width / s, w), r.height / s); return p.length <= 1 && (!p[0] || p[0].h <= r.height / s - 2 * PAD); })) break;
-      }
+      const fits = (s, rows) => words.every(w => { const p = paginate(pack(r.width / s, w), r.height / s); return p.length <= 1 && (!p[0] || (p[0].rows.length <= rows && p[0].h <= r.height / s - 2 * PAD)); });
+      const biggest = rows => { let s = 2.4; while (s > 0.3 && !fits(s, rows)) s *= 0.97; return Math.max(s, 0.3); };
+      sc = biggest(1);
+      if (sc < 0.35) sc = biggest(9);           // a long word on a narrow screen goes on in a second row, so that the letters stay large enough
       sc *= settings.writeSize / 100;
       P = paginate(pack(r.width / sc), r.height / sc);
+      const all = words.map(w => pack(r.width / sc, w));                  // the box fits the longest word and stays the same for the others
+      r.width = Math.min(r.width, (Math.max(0, ...all.flat().map(x => x.width)) + 2 * PAD) * sc);
+      r.height = Math.min(r.height, Math.max(...all.map(rows => rows.reduce((a, x) => a + x.h + ROW_GAP, -ROW_GAP)), 0) * sc + 2 * PAD * sc);
     } else {                                   // whole text: a steady size, about 70-100 px between the lines on a tablet
       sc = clamp(r.height / 620, 0.55, 1.3);
       if (r.width / sc < 420) sc = r.width / 420;
@@ -89,13 +114,16 @@ const makeSheet = H => {
       if (two < sc && tallest * two > 130) sc = two;
       sc *= settings.writeSize / 100;
       P = paginate(pack(r.width / sc), r.height / sc);
+      r.height = Math.min(r.height, (Math.max(...P.map(p => p.h), 0) + 2 * PAD) * sc);
     }
+    r.width = Math.max(r.width + ZOOM_W, 2 * ZOOM_W); r.height = Math.max(r.height, ZOOM_W);
+    boxSize(r.width + EDGE, r.height + EDGE, PAD * sc);
     Wu = r.width / sc; Hu = r.height / sc;
     pages = P.map((pg, pi) => {
       const ks = [];
-      let y = settings.writeUnit === 'word' ? (Hu - pg.h) / 2 : PAD;
+      let y = PAD;
       for (const row of pg.rows) {
-        let x = settings.writeUnit === 'word' ? (Wu + row.width) / 2 : Wu - PAD;      // right edge of the row
+        let x = Wu - PAD;      // right edge of the row
         for (const it of row.items) {
           const c = cells[it.k];
           x -= it.gap;
@@ -298,7 +326,7 @@ const makeSheet = H => {
   box.addEventListener('pointercancel', end);
   box.addEventListener('contextmenu', e => e.preventDefault());
   box.addEventListener('touchstart', e => { if (e.cancelable && !(e.target.closest && e.target.closest('button'))) e.preventDefault(); }, { passive: false });
-  if ('ResizeObserver' in window) new ResizeObserver(() => layout()).observe(stage);
+  if ('ResizeObserver' in window) { const o = new ResizeObserver(() => layout()); o.observe($('padPanel')); o.observe($('writeOrig')); }
 
   /* All boxes written and the pen rests: check (Whole text: a full page turns to the next page first). */
   function scheduleCheck() {

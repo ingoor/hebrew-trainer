@@ -1,5 +1,5 @@
 /* Offline: the whole app is stored when it is installed. Raise VERSION (and APP_VERSION in js/base.js) with every release. */
-const VERSION = '0.4.5', CACHE = 'hebrew-trainer-' + VERSION, FONTS = 'hebrew-trainer-fonts';
+const VERSION = '0.4.6', CACHE = 'hebrew-trainer-' + VERSION, FONTS = 'hebrew-trainer-fonts';
 const FILES = ['./', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   ...['base', 'store', 'text', 'docs', 'dict', 'hebrew', 'letters', 'words', 'session', 'suggest', 'progress', 'review', 'read', 'type', 'hands', 'sheet', 'write', 'vocab', 'trainer', 'gemini', 'guide', 'import', 'sync', 'app'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
