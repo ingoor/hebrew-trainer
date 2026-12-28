@@ -2,6 +2,10 @@
 /* What changed, for Settings › About. Every release adds an entry at the top: v = APP_VERSION, short = one line below the version,
    all = every change, for the Change Log. About shows the first 10; older entries can be deleted here. */
 const CHANGES = [
+  { v: '0.4.14', short: 'Texts by Gemini: a turning arrow and what is happening.', all: [
+    'While Gemini writes a text, an arrow turns and a line says what is happening: waiting, preparing, or the number of words written.',
+    'When a model is busy or has no free allowance left, the line says so and names the model that is asked next.',
+    'E-ink: the arrow moves one step every 5 seconds, together with the number of words, so that the screen does not flicker.'] },
   { v: '0.4.13', short: 'Vocabulary: “Exit” stays in view during an exercise.', all: [
     'The top row of an exercise, with Undo, Exit and the progress, stays in view while the page scrolls.',
     '“Stop” is now called “✕ Exit”. As before, the answers given so far are kept.'] },

@@ -55,21 +55,25 @@ const Gemini = (() => {
     if (status >= 500) return 'Gemini is busy at the moment. Try again shortly.';
     return 'Gemini could not do this' + (msg ? ': ' + msg : '.');
   }
+  /* Why the next model is asked, in few words */
+  const passed = status => status === 429 ? 'has no free allowance left' : status === 404 ? 'is not available' : 'is busy';
+  const modelName = id => MODELS.find(m => m[0] === id)[1].split(':')[0];
   const fail = msg => Object.assign(new Error(msg), { mine: true });
-  async function call(key, topic, onText, onNext) {
+  async function call(key, topic, onText, onStage) {
     const body = JSON.stringify({ systemInstruction: { parts: [{ text: GEN_SYSTEM }] }, contents: [{ role: 'user', parts: [{ text: prompt(topic) }] }],
       generationConfig: { responseMimeType: 'application/json', responseJsonSchema: GEN_SCHEMA, maxOutputTokens: Math.min(64000, 32000 + settings.genWords * 25) } });
     let idle; const alive = () => { clearTimeout(idle); idle = setTimeout(() => ctl && ctl.abort('idle'), 120000); };
     try {
-      let r, model;
+      let r, model, last;
       for (model of [settings.genModel, ...MODELS.map(m => m[0]).filter(m => m !== settings.genModel)]) {
-        if (r) onNext();
-        alive();
+        onStage(`${r ? `${modelName(last)} ${passed(r.status)}. ` : ''}Waiting for ${modelName(model)}…`);
+        last = model; alive();
         r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body, signal: ctl.signal });
         if (r.ok || !skip(r.status)) break;
         console.warn(model, 'answer', r.status);
       }
       if (!r.ok) { let j = await r.json().catch(() => ({})); if (Array.isArray(j)) j = j[0] || {}; const m = (j.error && j.error.message) || ''; throw Object.assign(fail(problem(r.status, m)), { key: badKey(r.status, m) }); }
+      onStage(`${modelName(model)} has accepted the request and prepares the text…`);
       const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '', text = '', stop = '';
       const line = l => {
         if (!l.startsWith('data:')) return;
@@ -124,17 +128,29 @@ const Gemini = (() => {
     if (!await ask('Remove the API key?', ['It is removed from this browser. You can paste it again later.'], 'Remove')) return;
     setKey(''); edit = false; hint2('genMsg', ''); $('genStat').textContent = ''; render();
   }
+  /* While Gemini works: a turning arrow and what is happening. E-ink and reduced motion: the arrow moves one step every 5 seconds, together with the word count */
+  function progress() {
+    const wheel = $('genWheel'), still = App.eink || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let count = '', turn = 0;
+    const say = t => { if ($('genStat').textContent !== t) $('genStat').textContent = t; };
+    const timer = setInterval(() => { if (still) wheel.style.transform = `scaleX(-1) rotate(${turn -= 45}deg)`; if (count) say(count); }, still ? 5000 : 1500);
+    wheel.style.transform = ''; wheel.toggleAttribute('hidden', false);
+    return {
+      stage(t) { count = ''; say(t); },
+      text(s) { const first = !count; count = `Writing the text: ${hebWords(s)} of about ${settings.genWords} words`; if (first) say(count); },
+      end() { clearInterval(timer); wheel.toggleAttribute('hidden', true); say(''); }
+    };
+  }
   async function write() {
     if (ctl) return;
-    const typed = typedKey(), old = getKey(), key = typed || old, msg = t => hint2('genMsg', t), stat = t => { $('genStat').textContent = t; };
+    const typed = typedKey(), old = getKey(), key = typed || old, msg = t => hint2('genMsg', t);
     msg('');
     if (!key) { msg('Enter your API key first.'); $('genKey').focus(); return; }
     if (!keyLike(key)) { msg('This does not look like an API key.'); return; }
     const kept = !typed || setKey(typed); edit = false;
-    ctl = new AbortController(); $('genGo').disabled = true; $('genBody').hidden = !!sug; stat('Gemini is thinking…');
-    let shown = 0;
+    ctl = new AbortController(); $('genGo').disabled = true; $('genBody').hidden = !!sug; const prog = progress();
     try {
-      const t = await call(key, $('genTopic') ? $('genTopic').value.trim() : '', s => { const now = Date.now(); if (now - shown < 1500) return; shown = now; stat(`Writing… ${hebWords(s)} of about ${settings.genWords} words`); }, () => stat('Trying another Gemini model…'));
+      const t = await call(key, $('genTopic') ? $('genTopic').value.trim() : '', prog.text, prog.stage);
       if (!kept) hint('The key could not be saved in this browser.', true);
       if (t.title) { data.genTitles = [plain(t.title), ...data.genTitles].slice(0, 20); Store.save('genTitles'); }
       const html = h('div', {}, t.title && h('h2', {}, t.title), t.paragraphs.map(p => h('p', {}, p))).innerHTML, x = Docs.openHtml(html, { src: 'gemini', title: t.title || 'Text by Gemini' });
@@ -142,13 +158,13 @@ const Gemini = (() => {
       $('genDlg').close(); App.openText(x, 0);
       const inText = new Set(Vocab.matcher()((x.text || '').split(/\s+/).filter(Boolean)).filter(Boolean)).size;
       if (sug && inText) hint(`${plural(inText, 'word')} from your vocabulary in this text.`);
-      if (t.model !== settings.genModel) hint(`Written by ${MODELS.find(m => m[0] === t.model)[1].split(':')[0]}, because your chosen model was not available.`);
+      if (t.model !== settings.genModel) hint(`Written by ${modelName(t.model)}, because your chosen model was not available.`);
     } catch (e) {
       /* Google refused the key: a new one is dropped again, a saved one stays until it is replaced */
       if (e.key) { if (typed) setKey(old); edit = true; }
       if (ctl.signal.aborted) msg(ctl.signal.reason === 'idle' ? 'Gemini did not answer in time. Try again.' : '');
       else { console.warn('Gemini', e.name); msg(e.mine ? e.message : e instanceof TypeError ? 'No connection to Gemini. Check your internet connection.' : 'The text could not be written. Try again.'); }
-    } finally { ctl = null; $('genGo').disabled = false; stat(''); if ($('genDlg').open) render(); }
+    } finally { ctl = null; $('genGo').disabled = false; prog.end(); if ($('genDlg').open) render(); }
   }
   $('genForm').addEventListener('submit', e => { e.preventDefault(); write(); });
   $('genDlg').addEventListener('close', () => {
