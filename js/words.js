@@ -18,7 +18,7 @@ const Translate = (() => {
     finally { clearTimeout(timer); }
   }
   /* Google first, MyMemory when Google does not answer. Resolves to { e, p?, ... } or null. */
-  function online(text) {
+  function online(text, quiet) {
     const k = text.trim();
     if (!settings.onlineTranslate || !k) return Promise.resolve(null);
     if (data.tr[k]) return Promise.resolve(data.tr[k]);
@@ -32,7 +32,7 @@ const Translate = (() => {
         if (e && !HEB_RE.test(e)) res = { e, src: 'MyMemory' };
       } catch (_) { /* offline */ }
       if (res) remember(k, res);
-      else if (!reached && !failHinted) { failHinted = true; hint('Online translation is not available right now. The built-in words are still translated.'); }
+      else if (!reached && !quiet && !failHinted) { failHinted = true; hint('Online translation is not available right now. The built-in words are still translated.'); }
       pending.delete(k);
       return res;
     })();
@@ -57,7 +57,16 @@ const Translate = (() => {
     for (const c of chunks(text).slice(0, 12)) { const r = await online(c); if (!r) return out.length ? out.join(' ') + ' …' : null; out.push(r.e); }
     return out.join(' ');
   }
-  return { word, sentence };
+  /* The title of a text in the list, in English, or null: single words one by one, own vocabulary and dictionary first; else as a sentence */
+  async function title(x) {
+    const he = Texts.titleOf(x).replace(/^Words: /, '').replace(/…$/, '').trim(), words = he.split(/\s+/);
+    if (!HEB_RE.test(he) || x.src === 'alpha') return null;
+    if (x.src !== 'suggest' && words.length > 1) { const r = await online(he, true); return r && r.e; }
+    const out = [];
+    for (const w of words) { const v = Vocab.find(w), d = DICT.get(letters(w)), r = v && v.tr ? { e: v.tr } : d || await online(trimWord(w), true) || lookupWord(letters(w)); out.push(r ? r.e.split(/[;,]/)[0].trim() : '?'); }
+    return out.some(e => e !== '?') ? out.join(', ') : null;
+  }
+  return { word, sentence, title };
 })();
 /* Long texts in pieces a voice and a translation service can take */
 function chunks(t) {

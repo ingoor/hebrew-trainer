@@ -180,22 +180,34 @@ function showChip(F = Progress.facts()) {
 /* ---------- choosing a text ---------- */
 function openDialog(d) { App.pauseClock(); WordPop.hide(); Speech.stopAll(); d.showModal(); }
 function openTexts() {
-  drawTexts();
   $('pasteIn').value = $('urlIn').value = ''; rich = null; hint2('pasteMsg', ''); hint2('urlMsg', '');
-  openDialog($('textDlg'));
+  openDialog($('textDlg')); drawTexts();
 }
 const kindOf = x => ({ epub: 'EPUB book', pdf: 'PDF' }[x.kind] || Texts.SOURCES[x.src] || 'Own text');
 function placeOf(x) {
   if (Texts.isBook(x)) return `${x.kind === 'pdf' ? 'page' : 'section'} ${((x.sec && x.sec.read) || 0) + 1} of ${x.n}`;
   return x.front ? 'headlines' : !x.text ? '' : plural(countWords(x.text), 'word');
 }
+/* The English below the titles comes one after the other, and stops when the list is closed or drawn again, or when nothing answers */
+let titleRun = 0;
+async function translateTitles(rows) {
+  const my = ++titleRun; let failed = 0;
+  for (const [x, el] of rows) {
+    const e = failed < 2 ? await Translate.title(x) : null;
+    if (my !== titleRun || !$('textDlg').open) return;
+    if (e) { el.textContent = el.title = e; failed = 0; } else { el.hidden = true; failed++; }
+  }
+}
 function drawTexts() {
+  const rows = [];
   $('textList').replaceChildren(...data.texts.map(x => {
-    const did = Object.entries({ read: 'read', type: 'typed', write: 'written' }).filter(([m]) => x.did && x.did[m]).map(e => e[1]);
+    const did = Object.entries({ read: 'read', type: 'typed', write: 'written' }).filter(([m]) => x.did && x.did[m]).map(e => e[1]), t = Texts.titleOf(x).replace(/^Words: /, ''), en = HEB_RE.test(t) && mk('span', 'text-en', '');
+    if (en) rows.push([x, en]);
     return h('li', {}, h('button', { type: 'button', className: 'text-open' + (x === App.text ? ' cur' : ''), onclick: () => { $('textDlg').close(); App.openText(x); } },
-      h('span', { className: 'text-line', dir: 'auto' }, Texts.titleOf(x)), mk('span', 'muted', [kindOf(x), placeOf(x), relDay(x.t), did.join(', '), x.away && 'on your other device'].filter(Boolean).join(' · '))),
+      h('span', { className: 'text-line', dir: 'auto' }, t), en, mk('span', 'muted', [kindOf(x), placeOf(x), relDay(x.t), did.join(', '), x.away && 'on your other device'].filter(Boolean).join(' · '))),
       x !== App.text && h('button', { type: 'button', className: 'icon-btn', title: 'Remove from the list', ariaLabel: 'Remove from the list', onclick: () => { Texts.remove(x.id); drawTexts(); } }, icon('x')));
   }));
+  translateTitles(rows);
 }
 function openPasted() {
   const raw = $('pasteIn').value;
@@ -262,7 +274,7 @@ const Settings = (() => {
         row('Light or dark', sel(Look.now.theme || '', [['', 'As the device'], ['light', 'Light'], ['dark', 'Dark']], v => Look.set('theme', v))), range('fontSize', 'Text size', ' px'),
         so && so.lock && row('Screen direction', sel(Look.get('turn'), [['', 'As the device'], ['portrait', 'Upright'], ['landscape', 'Sideways']], v => { Look.set('turn', v); turnScreen(); }), 'Works while the app is installed or in full screen.'),
         check('showTimer', 'Show the clock'), check('showStats', 'Show accuracy, speed and the page Statistics'), check('showProgress', 'Show streak, goal and the page Progress')),
-      group('Words and speech', check('showMeaning', 'Show the meaning of a finished word', 'Type and Write'), check('onlineTranslate', 'Translate online', 'For words that are not in the built-in dictionary. They are sent to Google or MyMemory.'),
+      group('Words and speech', check('showMeaning', 'Show the meaning of a finished word', 'Type and Write'), check('onlineTranslate', 'Translate online', 'For words that are not in the built-in dictionary, sentences, and the titles in the list of last texts. They are sent to Google or MyMemory.'),
         row('Voice', voices.length ? sel(settings.voiceURI, [['', 'Automatic'], ...voices.map(v => [v.voiceURI, v.name])], v => { settings.voiceURI = v; changed(); Speech.say('שלום'); }) : mk('span', 'muted', 'No Hebrew voice on this device'), voices.length ? '' : 'Install Hebrew in the text-to-speech settings of the device.'),
         range('rate', 'Speech speed', '×', 0.1), row('Test', button('Listen', () => Speech.say('שלום, מה שלומך היום?'), 'small')), check('sayWord', 'Say each finished word', 'Type and Write'), check('sayFirst', 'Say each word before you type or write it')),
       group('Reading', check('hover', 'Show the meaning while pointing at a word', 'With a mouse')),

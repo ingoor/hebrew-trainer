@@ -57,7 +57,7 @@ Notes for later work:
 - **Typing or writing a vocabulary word** without a mistake is counted with the word, but does not move its review date.
 - **Copied entries carry `o: 1`.** Copying again replaces exactly those.
 - **Books and pages** are in the store `docs` of the same database, one entry each. Libraries (JSZip, pdf.js, Readability, Tesseract) are loaded only when they are needed.
-- **What leaves the device:** words to translate go to Google or MyMemory (can be switched off), addresses of web pages to r.jina.ai or microlink.io, wishes for a text to Gemini, and everything in the list above to your own sheet when sync is connected.
+- **What leaves the device:** words, sentences and the titles in the list of last texts go for translation to Google or MyMemory (can be switched off), addresses of web pages to r.jina.ai or microlink.io, wishes for a text to Gemini, and everything in the list above to your own sheet when sync is connected.
 - **Sync:** `Store.save` names what was saved, and `js/sync.js` finds the changed records by comparing. A new kind of data needs an entry in `KINDS` there and in `google-sheet/Code.gs`. Settings that belong to one device are in `LOCAL_SETTINGS` (`js/store.js`).
 - **No keys, sync links or personal data in this repository.** It is public.
 - The code comes from `ingoor.github.io` at `c305d27` (reader and typing), `hebrew-writing-trainer` at `85f078c` and the reader repository at `06345e0`. Later changes there are not in here.
