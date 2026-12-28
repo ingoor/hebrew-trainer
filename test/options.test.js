@@ -33,6 +33,12 @@ run('typing options and settings', async ({ page, ok }) => {
   /* every setting has a control, and the dialog keeps its groups open */
   await p.click('#setBtn'); await p.evaluate(() => document.querySelectorAll('#setBody details').forEach(d => { d.open = true; })); await p.selectOption('#setBody select:has(option[value=texts]):has(option[value=minutes])', 'minutes'); ok('the goal field follows its unit', /min/.test(await p.evaluate(() => [...document.querySelectorAll('#setBody .set')].find(e => e.textContent.startsWith('Daily goal') && e.querySelector('output')).textContent)) && await p.evaluate(() => document.querySelectorAll('#setBody details[open]').length) > 5);
   await p.click('#setBody >> text=Listen'); ok('voice test', (await p.evaluate(() => spoken.join())).includes('מה שלומך'));
+  /* what is new, and the Change Log */
+  await p.evaluate(() => { document.querySelectorAll('#setBody details').forEach(d => { d.open = /^About/.test(d.firstChild.textContent); }); });
+  ok('the newest entry is this version', await p.evaluate(() => CHANGES[0].v === APP_VERSION)); ok('sw.js has the same version', require('fs').readFileSync(__dirname + '/../sw.js', 'utf8').includes(`VERSION = '${await p.evaluate(() => APP_VERSION)}'`));
+  ok('every entry is complete', await p.evaluate(() => CHANGES.every(c => c.v && c.short && c.all.length)));
+  ok('About shows the short changes, the log is closed', await p.isVisible('.whats-new') && !(await p.isVisible('.change')));
+  await p.click('#setBody summary >> text=Change Log'); ok('the log opens with the last 10 versions', await p.locator('.change:visible').count() === 10);
   /* resets */
   await p.evaluate(() => { data.ui.skill = 'type'; Settings.render(); document.querySelectorAll('#setBody details').forEach(d => { d.open = true; }); }); await p.click('text=Delete the letter statistics…'); await p.click('#askBody .primary'); await p.waitForTimeout(80);
   ok('letter statistics start again, progress stays', await p.evaluate(() => { const d = skillData('type'); return d.sessions.length === 0 && d.progress.length > 0 && data.wiped['type.letters'] > 0; }));

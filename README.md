@@ -52,7 +52,7 @@ Plain HTML, CSS and JavaScript without a build step. The files in `js/` are clas
 Notes for later work:
 
 - **Data is in IndexedDB `hebrew-trainer`,** not in localStorage. All apps on this address share about 5 MB of localStorage, and the older apps do not notice a failed save. Only look and theme are in localStorage.
-- **Release:** raise `APP_VERSION` in `js/base.js` and `VERSION` in `sw.js` together. A new file must be added to `index.html` and `sw.js`.
+- **Release:** raise `APP_VERSION` in `js/base.js` and `VERSION` in `sw.js` together, and add the changes at the top of `js/changes.js` (shown in Settings › About). A new file must be added to `index.html` and `sw.js`.
 - **Ratings** are comparable with the older apps: typing counts parts from 20 letters and gives full speed points at 120 letters/min, writing from 10 letters and at 20 letters/min.
 - **Typing or writing a vocabulary word** without a mistake is counted with the word, but does not move its review date.
 - **Copied entries carry `o: 1`.** Copying again replaces exactly those.
