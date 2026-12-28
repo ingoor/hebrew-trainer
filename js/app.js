@@ -75,10 +75,12 @@ const App = {
     card([mk('h2', null, 'This did not work'), mk('p', null, msg), h('div', { className: 'row center wrap' }, noFile ? button('Open the file…', () => $('docIn').click(), 'primary') : again && button('Try again', () => { closeCards(); again(); }, 'primary'), button('Choose a text', openTexts))]);
   },
   size(d) { settings.fontSize = clamp(settings.fontSize + d, ...RANGES.fontSize); Settings.changed(); MODES[this.mode].refresh(); },
-  suggest() {
+  /* A text that makes sense, written by Gemini with words from the vocabulary; ids: with these words */
+  suggest(ids) { Gemini.suggest(ids); },
+  singleWords() {
     const s = suggestText(this.skill);
     this.openText(Texts.add(s.text, 'suggest'), 0);
-    hint(s.vocab ? `New text with ${plural(s.vocab, 'word')} from your vocabulary.` : 'New text. Words from your vocabulary are used here as soon as you add some.');
+    hint(s.vocab ? `A list with ${plural(s.vocab, 'word')} from your vocabulary.` : 'A list of words. Words from your vocabulary are used here as soon as you add some.');
   },
 
   /* ---------- clock ---------- */
@@ -251,6 +253,7 @@ const Settings = (() => {
   function render() {
     const open = new Set([...$('setBody').querySelectorAll('details[open]>summary')].map(s => s.textContent)), voices = Voices.hebrew();
     $('setBody').replaceChildren(
+      h('div', { className: 'row' }, button('Setup guide', () => Guide.open('start'))),
       group('Look', row('Look', sel(Look.now.look || 'paper', [['paper', 'Paper (colour)'], ['eink', 'E-ink (black and white)']], v => Look.set('look', v))),
         row('Light or dark', sel(Look.now.theme || '', [['', 'As the device'], ['light', 'Light'], ['dark', 'Dark']], v => Look.set('theme', v))), range('fontSize', 'Text size', ' px'),
         so && so.lock && row('Screen direction', sel(Look.get('turn'), [['', 'As the device'], ['portrait', 'Upright'], ['landscape', 'Sideways']], v => { Look.set('turn', v); turnScreen(); }), 'Works while the app is installed or in full screen.'),
@@ -259,7 +262,9 @@ const Settings = (() => {
         row('Voice', voices.length ? sel(settings.voiceURI, [['', 'Automatic'], ...voices.map(v => [v.voiceURI, v.name])], v => { settings.voiceURI = v; changed(); Speech.say('שלום'); }) : mk('span', 'muted', 'No Hebrew voice on this device'), voices.length ? '' : 'Install Hebrew in the text-to-speech settings of the device.'),
         range('rate', 'Speech speed', '×', 0.1), row('Test', button('Listen', () => Speech.say('שלום, מה שלומך היום?'), 'small')), check('sayWord', 'Say each finished word', 'Type and Write'), check('sayFirst', 'Say each word before you type or write it')),
       group('Reading', check('hover', 'Show the meaning while pointing at a word', 'With a mouse')),
-      group('Practice', choice('goalType', 'Daily goal in', [['minutes', 'Minutes'], ['texts', 'Finished parts and texts']]), settings.goalType === 'texts' ? range('goalTexts', 'Daily goal', '') : range('goalMinutes', 'Daily goal', ' min', 5), range('suggestWords', 'Length of suggested texts', ' words'), check('highlightNext', 'Mark the next letter'), check('beepWrong', 'Sound for a wrong letter')),
+      group('Texts by Gemini', mk('p', 'muted', 'Suggested texts use words from your vocabulary, the ones to review first.'), range('genWords', 'Length', ' words', 10), choice('genLevel', 'Difficulty', [['child', 'Child'], ['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']]), check('genNikud', 'Vowel marks'),
+        row('Your free key', button(Gemini.ready ? 'Saved. Change it…' : 'Not set up. Enter it…', () => Gemini.open(), 'small')), row('How to get a key', button('Guide', () => Guide.open('gemini'), 'small'))),
+      group('Practice', choice('goalType', 'Daily goal in', [['minutes', 'Minutes'], ['texts', 'Finished parts and texts']]), settings.goalType === 'texts' ? range('goalTexts', 'Daily goal', '') : range('goalMinutes', 'Daily goal', ' min', 5), range('suggestWords', 'Length of a list of single words', ' words'), check('highlightNext', 'Mark the next letter'), check('beepWrong', 'Sound for a wrong letter')),
       group('Typing', range('typePart', 'Longest part', ' words', 5), choice('inputMode', 'Keyboard', [['map', 'Hebrew places, works with any keyboard'], ['phonetic', 'By sound: a = א, b = ב, Shift for final letters'], ['os', 'My keyboard is set to Hebrew']]), choice('keyLabels', 'Your keyboard', [['hebrew', 'Hebrew letters only'], ['de', 'German (QWERTZ), show both'], ['us', 'English (QWERTY), show both']]), check('showKeyboard', 'Show the keyboard'), check('highlightKey', 'Mark the next key'),
         check('showHands', 'Show the hands on the keyboard'), check('animateHands', 'Move the hands', 'Never in the E-ink look'), check('spellLetters', 'Say each letter'),
         check('autoSelect', 'Type over a wrong letter', 'Off: remove it with Backspace first.'), check('showErrors', 'Mark wrong letters'), choice('meaningPlace', 'Show the meaning', [['line', 'Below the text'], ['word', 'Above the word, for 3 seconds']])),
@@ -381,6 +386,7 @@ addEventListener('drop', e => {
 });
 $('clipBtn').addEventListener('click', async () => { try { $('pasteIn').value = await navigator.clipboard.readText(); rich = null; hint2('pasteMsg', ''); } catch (_) { hint2('pasteMsg', 'The browser did not allow it. Paste into the field instead.'); } });
 $('suggestBtn').addEventListener('click', () => { $('textDlg').close(); App.suggest(); });
+$('singleBtn').addEventListener('click', () => { $('textDlg').close(); App.singleWords(); });
 $('alphaBtn').addEventListener('click', () => { $('textDlg').close(); App.openText(Texts.add(ALPHABET_TEXT, 'alpha'), 0); });
 $('themeBtn').addEventListener('click', () => Look.set('theme', document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 $('setBtn').addEventListener('click', () => Settings.open());
@@ -457,5 +463,6 @@ function chooseLook() {
   if (hasSpeech) { Voices.hebrew(); try { speechSynthesis.addEventListener('voiceschanged', () => { Voices.hebrew(); if ($('setDlg').open) Settings.render(); }); } catch (_) { /* ignore */ } }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if (!Look.get('look')) { await chooseLook(); await copyIn(false); }
+  Guide.fromLink();
   if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(e => console.warn('No offline copy', e));
 })();

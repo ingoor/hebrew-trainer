@@ -178,6 +178,7 @@ const Progress = (() => {
         h('div', { className: 'card' }, mk('h2', null, 'Goal today'), mk('p', 'big', `${F.goal.have} of ${F.goal.target} ${F.goal.unit}`), meter(F.goal.frac), mk('p', 'muted', F.goal.reached ? 'Reached ✓' : `${F.goal.target - F.goal.have} ${F.goal.unit === 'min' ? 'min' : 'finished parts or texts'} to go, in any mode.`)),
         h('div', { className: 'card' }, mk('h2', null, 'Practice time'), h('table', { className: 'tbl' }, h('tr', {}, ['', 'Today', '7 days'].map(x => mk('th', null, x))), Object.entries(NAMES).map(([k, n]) => h('tr', {}, mk('td', null, n), mk('td', null, fmtDur(t[k])), mk('td', null, fmtDur(w[k])))), h('tr', { className: 'sum' }, mk('td', null, 'All'), mk('td', null, fmtDur(t.all)), mk('td', null, fmtDur(w.all)))),
           b.all > 0 && mk('p', 'muted', delta(w.all, b.all, ' min', 1 / 60000)))),
+      ...[Review.history()].filter(Boolean),
       h('div', { className: 'row' }, skillPicker(render)),
       h('div', { className: 'cols' },
         h('div', { className: 'card' }, mk('h2', null, 'Rating: ' + SKILLS[skill].name.toLowerCase()), h('p', { className: 'big' }, sc ? String(sc.score) : '–', sc && mk('small', null, lv.name)), meter(sc ? lv.frac : 0),

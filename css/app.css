@@ -147,6 +147,12 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 .wp-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .wp-he { font: 500 26px/1.3 var(--he); } .wp-pron, .wp-note, .wp-src { color: var(--mut); font-size: 15px; } .wp-src { font-size: 13px; } .wp-en { font-size: 18px; font-weight: 650; max-height: 30vh; overflow-y: auto; } .wp-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 #status { position: absolute; z-index: 30; left: 50%; top: 4px; transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 24px)); background: var(--ink); color: var(--paper); border-radius: 10px; padding: 10px 16px; } #status.warn { outline: 3px solid var(--bad); } #status .btn { color: var(--ink); margin-left: 8px; }
 
+/* self-check after reading, setup guide */
+.review { display: grid; gap: 12px; justify-items: center; font: 16px/1.45 var(--ui); direction: ltr; margin-bottom: 18px; } .review h2 { margin: 0; } .review .seg { flex-wrap: wrap; justify-content: center; } .review > div:last-child { width: 100%; } .rv-words { max-width: 640px; margin: 0 auto; text-align: left; } .rv-words > .btn { margin-top: 8px; }
+.rv-row { grid-template-columns: minmax(80px, auto) minmax(0, 1fr); } .rv-row .v-main { justify-self: start; } .rv-acts { grid-column: 1 / -1; gap: 6px; align-items: center; } .rv-tr { min-height: 40px; border: 0; background: none; color: var(--mut); text-align: left; text-decoration: underline; padding: 4px; } .rv-tr.open { color: var(--ink); text-decoration: none; }
+#guideDlg { padding-top: 0; } #guideDlg .dlg-head { position: sticky; top: 0; z-index: 1; background: var(--paper); padding-top: 14px; } #guideBody details { scroll-margin-top: 64px; }
+#guideBody ol { padding-left: 22px; margin: 8px 0; } #guideBody li { margin: 8px 0; } #guideBody ol { list-style: decimal; } #guideBody .row { margin: 10px 0; }
+
 /* ---------- dialogs ---------- */
 dialog { width: min(640px, calc(100vw - 20px)); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; background: var(--paper); color: var(--ink); border: 2px solid var(--strong); border-radius: 12px; padding: 14px 18px 18px; }
 dialog::backdrop { background: #0006; } :root[data-look="eink"] dialog::backdrop { background: #fff9; }

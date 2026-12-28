@@ -26,13 +26,13 @@ const ReadMode = (() => {
     } else if (Texts.isBook(x) && !secs.some(s => s.i === secOf())) { await show(secOf(), x.place.read || 0); if (my !== token) return; }
     if (App.mode !== 'read') return;
     mark(); startRun(); clearInterval(timer);
-    requestAnimationFrame(() => { if (my !== token) return; if (x.f != null) { const s = secs.find(s => s.i === secOf()); x.place.read = Math.floor(x.f * (s ? s.el.querySelectorAll('.w').length : 0)); delete x.f; Store.save('texts'); } scrollTo(secOf(), x.place.read || 0); first = firstVisible(); start = first; App.showPosition(); fill(); });
+    requestAnimationFrame(async () => { if (my !== token) return; if (x.f != null) { const s = secs.find(s => s.i === secOf()); x.place.read = Math.floor(x.f * (s ? s.el.querySelectorAll('.w').length : 0)); delete x.f; Store.save('texts'); } await land(secOf(), x.place.read || 0, my); if (my !== token) return; first = firstVisible(); start = first; App.showPosition(); fill(); });
     timer = setInterval(tick, 2000);
   }
   const secOf = () => (Texts.isBook(x) && x.sec && x.sec.read) || 0;
   function leave() { clearInterval(timer); remember(); leaveRun(); WordPop.hide(); hideTip(); token++; }
   function leaveRun() { if (run) { run.stop(); count(); } }
-  function startRun() { run = new Run('read', null); start = first; }
+  function startRun() { run = new Run('read', null); start = first; paintReview(); }
 
   /* ----- sections ----- */
   function insert(el, i) {
@@ -60,7 +60,17 @@ const ReadMode = (() => {
       try { await insertAt(i, my); } catch (e) { console.warn(e); hint(messageOf(e, 'This section could not be opened'), true); }
     }
     if (my !== token) return;
-    scrollTo(i, word || 0); remember(); App.showPosition(); fill();
+    await land(i, word || 0, my); if (my !== token) return;
+    remember(); App.showPosition(); fill();
+  }
+  /* Goes to a word. Near the end of a section the page is too short to get there until the next section follows */
+  async function land(i, no, my) {
+    scrollTo(i, no);
+    if (!doc || filling || (!no && secs[0].i === i)) return;          // the top of the page is always reached
+    filling = true;
+    try {
+      for (let n = 0; n < 10 && my === token && box.offsetHeight && box.scrollHeight - box.scrollTop - box.clientHeight < 3 && secs[secs.length - 1].i < doc.n - 1; n++) { await insertAt(secs[secs.length - 1].i + 1, my); if (my === token) scrollTo(i, no); }
+    } catch (e) { console.warn(e); } finally { filling = false; }
   }
   /* Keeps the next and the previous section ready, and removes sections far away */
   async function fill() {
@@ -97,8 +107,19 @@ const ReadMode = (() => {
       secs.splice(secs.indexOf(s), 1);
     }
   }
+  /* The words of the vocabulary in what was read: of a book only from where this reading began to what is on the screen */
+  function readWords() {
+    const from = start || first, to = lastVisible(), book = Texts.isBook(x), at = (s, w) => s.i * 1e7 + +w.dataset.w, a = from.i * 1e7 + from.w, b = to.i * 1e7 + to.w, set = new Set();
+    for (const s of secs) for (const w of s.spans) if (!book || (at(s, w) >= a && at(s, w) <= b)) set.add(plain(w.textContent));
+    const rank = v => (!v.s ? 1 : v.s.d < dayStart(1) ? 0 : 2);
+    return data.vocab.filter(v => !v.archived && set.has(v.k)).sort((p, q) => rank(p) - rank(q));
+  }
+  const review = end => Review.build({ run: () => run, words: readWords, title: () => Texts.titleOf(x), end });
+  function paintReview() { const e = box.querySelector('.read-end .review'); if (e) e.replaceWith(review(true)); }
+  $('selfBtn').addEventListener('click', () => { if (!run || !hasWords()) return; hideTip(); WordPop.hide(); count(); $('reviewBody').replaceChildren(review(false)); openDialog($('reviewDlg')); });
+  $('reviewDlg').addEventListener('close', () => { if (App.mode === 'read') paintReview(); });
   const ending = () => h('div', { className: 'read-end' },
-    mk('p', 'muted', Texts.isBook(x) ? 'End of the book' : 'End of the text'),
+    mk('p', 'muted', Texts.isBook(x) ? 'End of the book' : 'End of the text'), review(true),
     h('div', { className: 'row center' }, button('Type this text', () => App.setMode('type', 0, 0)), button('Write this text', () => App.setMode('write', 0, 0)), button('New suggested text', () => App.suggest())));
   /* Words of the vocabulary are underlined */
   const known = () => new Set(data.vocab.filter(v => !v.archived).map(v => v.k));

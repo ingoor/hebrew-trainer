@@ -8,18 +8,20 @@ Open it: https://ingoor.github.io/hebrew-trainer/ (works offline after the first
 ## What it does
 
 - **One text, three modes.** Read shows the whole text. Type and Write split it at sentence ends (25 and 6 words, a setting). Each mode keeps its own place.
-- **Texts:** paste (headings and bold words stay), EPUB, PDF (also scanned ones), web pages with the headlines of news sites, a new text written by Gemini with your own key, a suggested text, the alphabet, or one of the last 20.
-- **Read:** contents, sections that follow while scrolling, copy mode, meaning while pointing, right click to add a word.
+- **Texts:** paste (headings and bold words stay), EPUB, PDF (also scanned ones), web pages with the headlines of news sites, a suggested text, a new text on your own topic, single words to practise letters, the alphabet, or one of the last 20.
+- **Suggested texts** are written by Gemini around the words of the vocabulary that are due, so that they make sense. This needs a free key from Google on each device.
+- **Read:** contents, sections that follow while scrolling, copy mode, meaning while pointing, right click to add a word. At the end, or with Self-check, you say how well you understood the text and which words you knew.
 - **Type:** Hebrew or phonetic keyboard, keys on the screen, hands that show the finger, speech for letters and words, wrong letters corrected by themselves or by hand.
 - **Write:** letter by letter, word by word or a whole text on pages, cursive or print, stroke order, size, a view with more room.
-- **Words, in every mode:** tap a word to hear it, translate it (own vocabulary, built-in dictionary, Google, MyMemory) and add it to the vocabulary.
+- **Words, in every mode:** tap a word to hear it, translate it (own vocabulary, built-in dictionary, Google, MyMemory) add it to the vocabulary, or archive it when you know it by heart.
 - **Vocabulary:** seven exercises with spaced repetition (smart mix, flashcards, multiple choice, listening, typing, handwriting, fill the gap) and matching pairs, starter words, adding many words, statistics, export and import.
 - **Statistics per skill** (typing, writing cursive, writing print): wrong letters, rating, records, charts.
 - **Shared by all modes:** streak, daily goal in minutes or texts, badges, voice, look, text size.
 - **Two looks:** Paper (colour) and E-ink (black and white, no movement), each light and dark.
 - **Copy from the older apps** (Settings › Data): reads their data, books and settings in the same browser and never changes them.
 - **Backup** to a file, and restore. EPUB and PDF files are not in it.
-- **Sync between devices is optional.** Without it everything works and stays in the browser. With it, words, statistics, texts, books and settings are shared through a Google Sheet and a Drive folder of your own: [how to set it up](google-sheet/README.md).
+- **Sync between devices is optional.** Without it everything works and stays in the browser. With it, words, statistics, texts, books and settings are shared through a Google Sheet and a Drive folder of your own: [how to set it up](https://ingoor.github.io/hebrew-trainer/#guide-sync).
+- **Setup guide** in the app (Settings), also at [#guide](https://ingoor.github.io/hebrew-trainer/#guide): first steps, Gemini key, sync, a new device, data of the older apps.
 
 ## How it is built
 
@@ -33,9 +35,11 @@ Plain HTML, CSS and JavaScript without a build step. The files in `js/` are clas
 | `js/dict.js`, `js/hebrew.js`, `js/letters.js` | dictionary; letters and keyboard layout; stroke models and the letter check (copied unchanged) |
 | `js/words.js` | translation, speech, the popup of a word |
 | `js/session.js` | one run: clock and letter counts |
-| `js/suggest.js` | suggested texts: due words, weak letters, all 27 letters |
+| `js/suggest.js` | lists of single words: due words, weak letters, all 27 letters |
+| `js/review.js` | the self-check after reading |
+| `js/guide.js` | the setup guide; the steps for sync are only here |
 | `js/docs.js` | books, PDF, web pages, formatted text: opening, cleaning, sections |
-| `js/gemini.js` | texts written by Gemini |
+| `js/gemini.js` | suggested texts and texts on a topic, written by Gemini |
 | `js/read.js`, `js/type.js`, `js/write.js` | the three modes, all with the same functions: `open leave move restart key refresh position live run` |
 | `js/hands.js`, `js/sheet.js` | the hands over the keyboard; writing words and texts, one box per letter |
 | `js/vocab.js`, `js/trainer.js` | the list of words and its files; the exercises |

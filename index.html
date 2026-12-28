@@ -118,6 +118,7 @@
       <button type="button" class="icon-btn" id="pauseBtn" title="Pause (Esc)" aria-label="Pause"><svg class="ico" aria-hidden="true"><use href="#i-pause"/></svg></button>
       <span id="clock">00:00</span><span id="live"></span>
       <span class="tools">
+        <button type="button" class="btn small" id="selfBtn" data-for="read" title="How well did you understand it, and which words did you know?">Self-check</button>
         <button type="button" class="btn small" id="copyBtn" data-for="read" aria-pressed="false" title="Selected text and tapped words are only copied (Y)">Copy mode</button>
         <button type="button" class="btn small" id="kbBtn" data-for="type">Keyboard</button><button type="button" class="btn small" id="handsBtn" data-for="type">Hands</button><button type="button" class="btn small" id="heatBtn" data-for="type">Weak letters</button>
         <select id="unitSel" data-for="write" aria-label="What to write at a time"><option value="letter">Letter</option><option value="word">Word</option><option value="text">Text</option></select>
@@ -139,7 +140,7 @@
 
 <dialog id="textDlg" aria-labelledby="textH">
   <div class="dlg-head"><h2 id="textH">Choose a text</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-  <div class="row wrap"><button type="button" class="btn primary" id="suggestBtn">Suggested text</button><button type="button" class="btn" id="alphaBtn">Alphabet</button><button type="button" class="btn" id="openBtn">Open a book (EPUB, PDF)…</button><button type="button" class="btn" id="genBtn">New text by Gemini…</button></div>
+  <div class="row wrap"><button type="button" class="btn primary" id="suggestBtn" title="Written by Gemini with words from your vocabulary">Suggested text</button><button type="button" class="btn" id="singleBtn" title="Without sentences, to practise letters">Single words</button><button type="button" class="btn" id="alphaBtn">Alphabet</button><button type="button" class="btn" id="openBtn">Open a book (EPUB, PDF)…</button><button type="button" class="btn" id="genBtn">New text by Gemini…</button></div>
   <form id="urlForm"><label for="urlIn">Web page</label><div class="row"><input type="text" inputmode="url" id="urlIn" placeholder="https://…" autocomplete="off" spellcheck="false"><button type="submit" class="btn">Open</button></div><span id="urlMsg" class="bad" aria-live="polite"></span></form>
   <form id="pasteForm"><label for="pasteIn">Your own text</label><textarea id="pasteIn" rows="4" dir="rtl" lang="he" spellcheck="false"></textarea>
     <div class="row wrap"><button type="submit" class="btn">Open this text</button><button type="button" class="btn quiet" id="clipBtn">Paste from clipboard</button><button type="button" class="btn quiet" id="clearBtn">Clear</button><span id="pasteMsg" class="bad" aria-live="polite"></span></div></form>
@@ -158,12 +159,20 @@
 <dialog id="genDlg" aria-labelledby="genH">
   <div class="dlg-head"><h2 id="genH">New text by Gemini</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <form id="genForm" autocomplete="off"><div id="genBody"></div><p id="genMsg" class="bad" role="alert"></p><p id="genStat" class="muted" role="status"></p>
-    <div class="row wrap"><button type="submit" class="btn primary" id="genGo">Write text</button><button type="button" class="btn quiet" id="genForget">Remove saved key</button></div></form>
+    <div class="row wrap"><button type="submit" class="btn primary" id="genGo">Write text</button><button type="button" class="btn" id="genSingle" hidden>Single words instead</button><button type="button" class="btn quiet" id="genForget">Remove saved key</button></div></form>
+</dialog>
+<dialog id="reviewDlg" aria-labelledby="reviewH">
+  <div class="dlg-head"><h2 id="reviewH">Self-check</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div id="reviewBody"></div>
+</dialog>
+<dialog id="guideDlg" aria-labelledby="guideH">
+  <div class="dlg-head"><h2 id="guideH">Setup guide</h2><button type="button" class="icon-btn close" title="Close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div id="guideBody"></div>
 </dialog>
 <dialog id="askDlg"><div id="askBody"></div></dialog>
 <dialog id="lookDlg" aria-labelledby="lookH">
   <h2 id="lookH">Hebrew Trainer</h2>
-  <p>Read, type and write the same Hebrew text. Which look fits your screen? You can change it later in Settings.</p>
+  <p>Read, type and write the same Hebrew text. Which look fits your screen? You can change it later in Settings, where you also find the setup guide.</p>
   <div class="looks">
     <button type="button" data-look="paper"><span class="pv pv-paper" lang="he" aria-hidden="true">שלום</span><b>Paper</b><span class="muted">Colour, for a computer or phone</span></button>
     <button type="button" data-look="eink"><span class="pv pv-eink" lang="he" aria-hidden="true">שלום</span><b>E-ink</b><span class="muted">Black and white, for a Boox</span></button>
@@ -182,6 +191,7 @@
 <script defer src="js/session.js"></script>
 <script defer src="js/suggest.js"></script>
 <script defer src="js/progress.js"></script>
+<script defer src="js/review.js"></script>
 <script defer src="js/read.js"></script>
 <script defer src="js/type.js"></script>
 <script defer src="js/hands.js"></script>
@@ -190,6 +200,7 @@
 <script defer src="js/vocab.js"></script>
 <script defer src="js/trainer.js"></script>
 <script defer src="js/gemini.js"></script>
+<script defer src="js/guide.js"></script>
 <script defer src="js/import.js"></script>
 <script defer src="js/sync.js"></script>
 <script defer src="js/app.js"></script>

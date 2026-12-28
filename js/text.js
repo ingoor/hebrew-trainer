@@ -71,7 +71,7 @@ const EXAMPLE_TEXT = `בוקר בשוק
 אחרי הקניות דנה שותה קפה עם חברה. הן מדברות וצוחקות. בצהריים דנה חוזרת הביתה ומבשלת ארוחה טובה.`;
 const Texts = (() => {
   const MAX = 20;
-  const SOURCES = { own: 'Own text', suggest: 'Suggested', alpha: 'Alphabet', example: 'Example', web: 'Web page', gemini: 'Written by Gemini', book: 'Book' };
+  const SOURCES = { own: 'Own text', suggest: 'Single words', alpha: 'Alphabet', example: 'Example', web: 'Web page', gemini: 'Written by Gemini', book: 'Book' };
   const isBook = x => !!x && (x.kind === 'epub' || x.kind === 'pdf');
   const valid = x => !!x && typeof x === 'object' && typeof x.id === 'string' && x.t > 0 && !!x.place && typeof x.place === 'object' && (isBook(x) ? x.n > 0 : (typeof x.text === 'string' && !!x.text.trim()) || x.away === 1);
   /* The same text always gets the same id (cyrb53), so that it is one entry however it was opened. */
@@ -88,7 +88,7 @@ const Texts = (() => {
     if (x.title) return x.title;
     if (!x.text) return x.name || 'Text';
     const line = plain(x.text.split('\n')[0]).replace(/\s+/g, ' ');
-    return (x.src === 'suggest' ? 'Suggested: ' : '') + (line.length > 60 ? line.slice(0, 60).replace(/\s\S*$/, '') + '…' : line);
+    return (x.src === 'suggest' ? 'Words: ' : '') + (line.length > 60 ? line.slice(0, 60).replace(/\s\S*$/, '') + '…' : line);
   }
   function trim() {
     const all = data.texts.sort((a, b) => b.t - a.t);

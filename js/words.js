@@ -137,10 +137,16 @@ const WordPop = (() => {
     Speech.say(w);
     const out = h('div', { className: 'wp-out' }, mk('div', 'wp-en', '…'));
     const add = button('', async () => { add.disabled = true; await Vocab.add(w, { ctx: o.ctx, src: o.src }); if (t === token) paintAdd(); }, 'small');
-    const paintAdd = () => { const has = !!Vocab.find(w); add.textContent = has ? 'In vocabulary ✓' : 'Add to vocabulary'; add.disabled = has; };
+    /* A word that is known by heart goes to the archive: it is no longer asked and loses its underline */
+    const arch = button('', () => { const v = Vocab.find(w); if (v) Vocab.archive(v, !v.archived); paintAdd(); place(el.getBoundingClientRect()); }, 'small');
+    const paintAdd = () => {
+      const v = Vocab.find(w);
+      add.textContent = !v ? 'Add to vocabulary' : v.archived ? 'In the archive ✓' : 'In vocabulary ✓'; add.disabled = !!v;
+      arch.hidden = !v; arch.textContent = v && v.archived ? 'Learn it again' : 'I know it: archive';
+    };
     paintAdd();
     const listen = h('button', { type: 'button', className: 'icon-btn small', title: 'Listen again', ariaLabel: 'Listen again', onclick: () => Speech.say(w) }, icon('sound'));
-    box.replaceChildren(h('div', { className: 'wp-top' }, he, listen), out, h('div', { className: 'wp-row' }, add,
+    box.replaceChildren(h('div', { className: 'wp-top' }, he, listen), out, h('div', { className: 'wp-row' }, add, arch,
       o.from != null && button('Type from here', () => { hide(); App.setMode('type', o.from, o.sec); }, 'small'),
       o.from != null && button('Write from here', () => { hide(); App.setMode('write', o.from, o.sec); }, 'small')));
     const r = el.getBoundingClientRect();

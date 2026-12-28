@@ -57,7 +57,8 @@ const blank = () => ({
   answers: {},       // flashcard answers per day: { 'yyyy-mm-dd': { n, ok, nw } }
   oldAnswers: {},    // the same, copied from the Hebrew Reader
   others: {},        // the same on the other synced devices: { 'yyyy-mm-dd': { device: { n, ok, nw } } }
-  time: [],          // reading and flashcards: { id, t, last, ms, kind: read|cards, w: words read, n: answers, done }
+  time: [],          // reading and flashcards: { id, t, last, ms, kind: read|cards, w: words read, n: answers, done,
+                     //   g: understood 1-4 and ti: title, from the self-check after reading }
   badges: {},        // { id: when earned }
   tr: {},            // online translations: { word: { e, p, pos, alt, terms, base } }
   gone: {},          // deleted words: { k: ms }

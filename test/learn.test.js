@@ -1,0 +1,41 @@
+// Archiving from the text, the self-check after reading, suggested texts by Gemini (simulated), the setup guide.
+const { run, mode, openText } = require('./lib.js');
+run('archive, self-check, suggested texts, guide', async ({ page, ok, url }) => {
+  let state = 'ok'; const prompts = [];
+  const p = await page({ net: r => {
+    const q = r.request(), h = { 'access-control-allow-origin': '*' }; if (!q.url().includes('generativelanguage')) return r.abort();
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 200, headers: { ...h, 'access-control-allow-headers': '*' } });
+    if (state === 'offline') return r.abort();
+    prompts.push(JSON.parse(q.postData()).contents[0].parts[0].text); if (state === 'bad') return r.fulfill({ status: 400, headers: h, body: '{"error":{"message":"API key not valid"}}' });
+    return r.fulfill({ headers: h, contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ title: 'בוקר', paragraphs: ['הילד הלך אל הבית.', 'הכלב ישן ליד השולחן.'] }) }] }, finishReason: 'STOP' }] }) + '\r\n\r\n' });
+  } });
+  const word = t => p.locator(`#reader .w >> text="${t}"`).first(), V = k => p.evaluate(k => { const v = Vocab.find(k); return v && { a: v.archived, s: v.s || null }; }, k);
+  /* archive from the popup */
+  await openText(p, 'הילד הלך אל בית גדול. כלב ישן ליד שולחן.'); await p.evaluate(() => { for (const [k, t] of [['בית', 'house'], ['כלב', 'dog'], ['שולחן', 'table'], ['ישן', 'sleeps'], ['חתול', 'cat']]) Vocab.put(k, t); const v = Vocab.find('כלב'); v.s = { st: 1, p: 0, d: Date.now() - 1e8, i: 5, e: 2.5, n: 4, l: 0, x: 0 }; Vocab.find('שולחן').s = { st: 1, p: 0, d: Date.now() + 9e8, i: 20, e: 2.5, n: 4, l: 0, x: 0 }; ReadMode.mark(); Vocab.badge(); });
+  ok('words of the vocabulary are underlined', await p.locator('#reader .in-vocab').count() === 4); await word('גדול').click(); ok('no archive for a word that is not in the vocabulary', !(await p.isVisible('#wordPop >> text=archive'))); await p.keyboard.press('Escape');
+  await word('בית').click(); await p.click('#wordPop >> text=I know it: archive'); ok('archived, underline gone at once', (await V('בית')).a && await p.locator('#reader .in-vocab').count() === 3 && await p.isVisible('#wordPop >> text=In the archive'));
+  await p.click('#wordPop >> text=Learn it again'); ok('and back again', !(await V('בית')).a && await p.locator('#reader .in-vocab').count() === 4); await p.keyboard.press('Escape');
+  await mode(p, 'type'); await mode(p, 'read'); await p.waitForTimeout(200);
+  /* self-check at the end */
+  ok('the question stands at the end of the text', await p.isVisible('.read-end >> text=How well did you understand it?') && !(await p.isVisible('.rv-words'))); await p.click('.read-end >> text=Mostly');
+  ok('the answer is stored with the reading, and the text is read', await p.evaluate(() => { const r = data.time[data.time.length - 1]; return r.g === 3 && r.done && !!r.ti && App.text.did.read === 1; }) && await p.getAttribute('.read-end .seg button >> nth=2', 'aria-pressed') === 'true');
+  const rows = await p.locator('.rv-row .v-he').allInnerTexts(); ok('words of this text, due ones first', rows.length === 4 && rows[0] === 'כלב' && rows[3] === 'שולחן' && !rows.includes('חתול'), rows);
+  const row = t => p.locator('.rv-row', { hasText: t }), was = await V('כלב'); ok('the meaning is hidden first', !/dog/.test(await row('כלב').innerText())); await row('כלב').locator('text=Knew it').click(); const now = await V('כלב');
+  ok('due word known: next date moves', now.s.i > 5 && now.s.d > Date.now() + 5e8 && /Again in/.test(await row('כלב').innerText()) && /dog/.test(await row('כלב').innerText()), now); await row('כלב').locator('text=Undo').click(); ok('undo', JSON.stringify((await V('כלב')).s) === JSON.stringify(was.s) && await p.evaluate(() => Vocab.answersOn(dayKey()).n) === 0);
+  await row('שולחן').locator('text=Knew it').click(); ok('a word that is not due keeps its date', (await V('שולחן')).s.i === 20); await row('ישן').locator('text=Didn').click(); ok('not known: it comes back soon', (await V('ישן')).s.st === 0 && (await V('ישן')).s.d < Date.now() + 12e5);
+  await row('בית').locator('text=By heart').click(); ok('by heart: archived', (await V('בית')).a && await p.locator('#reader .in-vocab').count() === 3); ok('answers of the day', await p.evaluate(() => { const a = Vocab.answersOn(dayKey()); return a.n === 1 && a.ok === 0 && a.nw === 1; }));
+  await p.click('#selfBtn'); ok('self-check at any time, with the answer given', await p.getAttribute('#reviewBody .seg button >> nth=2', 'aria-pressed') === 'true'); await p.click('#reviewBody >> text=Partly'); await p.click('#reviewDlg .close'); await p.waitForTimeout(100); ok('both places show the same', await p.getAttribute('.read-end .seg button >> nth=1', 'aria-pressed') === 'true');
+  await p.click('#tabs >> text=Progress'); ok('Progress lists it', /Partly/.test(await p.innerText('#readings'))); await p.evaluate(() => Store.flush()); await p.reload(); await p.waitForFunction('App.ready'); ok('kept after a reload', await p.evaluate(() => data.time.some(r => r.g === 2)));
+  await p.click('#restartBtn'); ok('a new reading starts without an answer', await p.locator('.read-end .seg [aria-pressed=true]').count() === 0);
+  /* suggested text: without a key, wrong key, right key, offline */
+  await p.click('.read-end >> text=New suggested text'); ok('without a key: how to get one', await p.isVisible('#genDlg >> text=Google AI Studio') && await p.isVisible('#genSingle') && !prompts.length); await p.click('#genBody >> text=Guide'); ok('the guide opens at Gemini', await p.isVisible('#guide-gemini ol') && !(await p.isVisible('#guide-sync ol'))); await p.click('#guideDlg .close');
+  state = 'bad'; await p.fill('#genKey', 'TEST-KEY'); await p.click('#genGo'); await p.waitForSelector('#genMsg >> text=not accepted'); ok('a wrong key is explained and not kept', await p.evaluate(() => !Gemini.ready) && await p.isVisible('#genKey'));
+  state = 'ok'; await p.fill('#genKey', 'TEST-KEY'); await p.click('#genGo'); await p.waitForFunction(() => App.text.src === 'gemini'); const q = prompts[prompts.length - 1]; ok('asks for sentences that make sense, with my words, without archived ones', /every sentence makes sense/.test(q) && ['כלב', 'שולחן', 'ישן', 'חתול'].every(w => q.includes(w)) && !q.includes('בית'), q);
+  await p.evaluate(() => { data.texts[0].title = 'x'; }); await p.click('#textBtn'); await p.click('#suggestBtn'); await p.waitForFunction(() => App.text.title !== 'x' && !$('genDlg').open); ok('with a key one tap is enough', true);
+  await p.evaluate(() => App.suggest([Vocab.find('חתול').id])); await p.waitForFunction(() => !$('genDlg').open); ok('words of a round come first', /leave out any[^\n]*\n\nחתול/.test(prompts[prompts.length - 1]), prompts[prompts.length - 1]);
+  state = 'offline'; await mode(p, 'type'); await p.evaluate(() => App.suggest()); await p.waitForSelector('#genMsg >> text=No connection'); await p.click('#genSingle'); ok('offline: single words instead', await p.evaluate(() => App.text.src === 'suggest' && App.mode === 'type' && !$('genDlg').open));
+  /* the guide */
+  await p.click('#setBtn'); await p.click('#setBody >> text=Setup guide'); ok('all chapters', await p.locator('#guideBody details').count() === 5); await p.click('#guide-sync summary'); await p.context().grantPermissions(['clipboard-read', 'clipboard-write']); await p.waitForTimeout(300); await p.click('#guideBody >> text=Copy the script');
+  await p.waitForSelector('#guideMsg >> text=copied'); ok('the script is copied whole', await p.evaluate(async () => (await navigator.clipboard.readText()).replace(/\r/g, '') === (await (await fetch('google-sheet/Code.gs')).text()).replace(/\r/g, ''))); await p.click('#guideDlg .close');
+  await p.click('#setBody >> text=Sync between devices'); await p.click('#setBody >> text=How to set it up'); ok('sync settings lead to its chapter', await p.isVisible('#guide-sync ol')); await p.goto(url + 'manifest.webmanifest'); await p.goto(url + '#guide-gemini'); await p.waitForSelector('#guide-gemini ol'); ok('a link opens a chapter', await p.evaluate(() => location.hash === ''));
+});

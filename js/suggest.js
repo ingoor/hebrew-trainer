@@ -1,5 +1,5 @@
 'use strict';
-/* Suggested text: words from the vocabulary that are due, words with weak letters of the skill, and every letter at least once.
+/* A list of single words, to practise letters (suggested texts with sentences are written by js/gemini.js): words from the vocabulary that are due, words with weak letters of the skill, and every letter at least once.
    The choice of weak letters is the one of the Typing and Writing Trainer. */
 function weakScores(skill) {
   const d = skillData(skill), hs = settings.historySessions, all = d.sessions;

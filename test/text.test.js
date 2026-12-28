@@ -37,8 +37,8 @@ run('one text in three modes, parts', async ({ page, ok }) => {
   /* Text dialog: paste, suggested, alphabet, list of 20, remove */
   await p.click('#textBtn'); await p.fill('#pasteIn', 'hello'); await p.click('#pasteForm button[type=submit]'); ok('a text without Hebrew is refused', (await p.textContent('#pasteMsg')).length > 5);
   await p.fill('#pasteIn', 'חתול שחור\nישן'); await p.click('#pasteForm button[type=submit]'); ok('a pasted text is opened', await p.evaluate(() => App.text.text) === 'חתול שחור\nישן');
-  await p.click('#textBtn'); await p.click('#suggestBtn'); const sug = await p.evaluate(() => [App.text.src, countWords(App.text.text), new Set(App.text.text.replace(/\s/g, '')).size]);
-  ok('suggested text: 20 words with all 27 letters', sug[0] === 'suggest' && sug[1] === 20 && sug[2] >= 27, sug);
+  await p.click('#textBtn'); await p.click('#singleBtn'); const sug = await p.evaluate(() => [App.text.src, countWords(App.text.text), new Set(App.text.text.replace(/\s/g, '')).size]);
+  ok('single words: 20 words with all 27 letters', sug[0] === 'suggest' && sug[1] === 20 && sug[2] >= 27, sug);
   await p.click('#textBtn'); await p.click('#alphaBtn'); ok('alphabet', await p.evaluate(() => App.text.text === ALPHABET_TEXT));
   for (let i = 0; i < 25; i++) await p.evaluate(i => Texts.add('טקסט מספר ' + i), i);
   ok('at most 20 texts', await p.evaluate(() => data.texts.length) === 20);

@@ -62,7 +62,7 @@ const Trainer = (() => {
       if (list.length < n) hint(`${plural(n - list.length, 'word')} left out, because no sentence is saved for ${n - list.length === 1 ? 'it' : 'them'}.`);
     }
     learned = [];
-    S = { mode, extra, list: list.map(v => v.id), total: list.length, done: 0, n: 0, ok: 0, miss: new Set(), seen: new Set(), undo: [], pend: null };
+    S = { mode, extra, ids: list.map(v => v.id), list: list.map(v => v.id), total: list.length, done: 0, n: 0, ok: 0, miss: new Set(), seen: new Set(), undo: [], pend: null };
     run = new Run('cards', null); run.start();
     if (mode === 'match') match(); else ask();
   }
@@ -232,7 +232,7 @@ const Trainer = (() => {
     const t = today();
     box.replaceChildren(...[h('div', { className: 'card center' }, mk('h2', null, 'Round finished'),
       mk('p', null, `${plural(s.n, 'answer')}, ${s.n ? Math.round(100 * s.ok / s.n) : 0}% known. Today: ${t.n} of ${settings.cardGoal}.` + (s.extra ? ' Extra practice does not change the review dates.' : '')),
-      row(more ? primary('Keep training', () => start('mix', false)) : button('Extra practice', () => start('mix', true)), button('Back to the list', () => { view = ''; Vocab.render(); }, more ? '' : 'primary'), button('Practise these words in a text', () => App.suggest()))),
+      row(more ? primary('Keep training', () => start('mix', false)) : button('Extra practice', () => start('mix', true)), button('Back to the list', () => { view = ''; Vocab.render(); }, more ? '' : 'primary'), button('Read these words in a text', () => App.suggest(s.ids)))),
     settings.learned === 'auto' && fresh.length > 0 && h('div', { className: 'card', dir: 'auto' }, 'Learned and archived: ' + names(fresh)), askCard,
     miss.length > 0 && h('div', { className: 'card' }, mk('h2', null, 'Words to look at again'), h('ul', { className: 'v-list' }, miss.map(v => h('li', { className: 'v-row' }, h('button', { type: 'button', className: 'v-main', onclick: () => Speech.say(v.word) }, h('span', { className: 'v-he', lang: 'he', dir: 'rtl' }, shown(v)), mk('span', 'v-tr', v.tr))))))].filter(Boolean));
   }

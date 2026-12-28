@@ -6,23 +6,9 @@ With it, several devices share the vocabulary and review dates, statistics, stre
 The data is in a Google Sheet of your own, and books, pages and long texts are in the folder "Hebrew Trainer texts" in your Google Drive.
 It is free and runs in your own Google account. `Code.gs` is the script that belongs in the sheet, `appsscript.json` lists its permissions.
 
-## Set it up once
+## Set it up
 
-Best on a computer. It takes about ten minutes.
-
-1. Create a new Google Sheet, for example "Hebrew Trainer". Do not use the sheet of one of the older apps.
-2. In the sheet, choose **Extensions > Apps Script**. Replace the text there with the content of [Code.gs](Code.gs).
-3. Open **Project Settings** (gear) and tick **Show "appsscript.json" manifest file in editor**. Go back to the editor and replace the text of `appsscript.json` with [this file](appsscript.json). Save.
-4. Choose the function `setup` in the toolbar and press **Run**. Google asks you to authorise the script. It gets access to this one sheet and to files in Drive that it made itself, not to your other files. "Connect to an external service" is needed because the script talks to Google Drive by its web address.
-5. Choose **Deploy > New deployment**, type **Web app**, execute as **Me**, access **Anyone**. Press **Deploy** and copy the web app address.
-6. In the sheet, open the tab **Connect** and paste the address into cell B2.
-
-"Anyone" is needed so that the app can reach the script. The script answers only when the secret key in your link is right.
-
-## Connect a device
-
-Open the sheet on the device, go to the tab **Connect** and tap the link in cell B4. The app opens and asks before it connects.
-You can also use **Settings > Sync between devices > Copy link for another device**.
+The steps are in the app, with buttons that copy the two files: [Setup guide](https://ingoor.github.io/hebrew-trainer/#guide-sync) (in the app: Settings > Setup guide).
 
 Data of the older apps: use **Settings > Data > Copy from the older apps** on one device. Sync brings it to the others.
 

@@ -20,13 +20,25 @@ const Gemini = (() => {
   const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (_) { return ''; } };
   const setKey = v => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch (_) { hint('The key could not be saved in this browser.', true); } };
   const words = () => data.vocab.filter(v => !v.archived);
-  let ctl = null;
+  let ctl = null, sug = null;                 // sug: a suggested text is wanted; { ids: words it should use, or null }
+  /* The words to review first; after a round of training the words of that round */
+  function wanted(n) {
+    const first = sug.ids ? words().filter(v => sug.ids.includes(v.id)) : Vocab.toPractise();
+    return [...new Set([...first, ...shuffle(words())])].slice(0, clamp(Math.round(n / 8), 5, 40));
+  }
 
   function prompt(topic) {
     const n = settings.genWords, L = [`Write a new text of about ${n} Hebrew words (within 10%).`, `Reader: ${GEN_LEVELS[settings.genLevel]}.`];
-    L.push(topic ? 'Topic, as the reader typed it: ' + topic : `Form: ${any(GEN_FORMS)}. Theme: ${any(GEN_THEMES)}.`);
+    if (sug) L.push(`Form: ${any(GEN_FORMS)}. Choose a theme that suits the words below.`);
+    else L.push(topic ? 'Topic, as the reader typed it: ' + topic : `Form: ${any(GEN_FORMS)}. Theme: ${any(GEN_THEMES)}.`);
     L.push(settings.genNikud ? 'Write every Hebrew word with full and correct vowel marks (nikud), in the title too.' : 'Write without vowel marks, in standard full spelling (ktiv male).');
-    if (settings.genVocab && words().length) L.push('The reader is practising the words below. Use as many as fit naturally, inflected as the sentence needs. Leave out any that would sound forced.',
+    if (sug && words().length) {
+      const l = wanted(n);
+      L.push('The reader wants to review the words below by reading them in context. Write one connected text around them in which every sentence makes sense and leads to the next. ' +
+        `Use as many as fit, at least ${Math.ceil(l.length / 2)}, in the form given wherever the grammar allows it, so that the reader recognises them. Never string words together; leave out any that would sound forced.`, l.map(v => v.k + (v.tr ? ` (${v.tr})` : '')).join(', '));
+      const weak = App.mode === 'read' ? [] : [...weakScores(App.skill)].sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => e[0]);
+      if (weak.length) L.push('Where there is a choice between natural words, prefer ones with these letters: ' + weak.join(', '));
+    } else if (settings.genVocab && words().length) L.push('The reader is practising the words below. Use as many as fit naturally, inflected as the sentence needs. Leave out any that would sound forced.',
       shuffle(words().slice()).slice(0, clamp(Math.round(n / 8), 5, 40)).map(v => v.k + (v.tr ? ` (${v.tr})` : '')).join(', '));
     if (data.genTitles.length) L.push('The reader has already read texts with these titles. Write something clearly different: ' + data.genTitles.join(' | '));
     return L.join('\n\n');
@@ -85,15 +97,18 @@ const Gemini = (() => {
     const n = h('input', { type: 'number', id: 'genN', min: 20, max: 1500, value: settings.genWords, ariaLabel: 'Number of words', onchange: e => { settings.genWords = clamp(Math.round(+e.target.value) || 200, 20, 1500); saveSettings(); render(); } });
     const topic = $('genTopic') ? $('genTopic').value : '', key = !!getKey(), nw = words().length;
     if (!MODELS.some(m => m[0] === settings.genModel)) settings.genModel = MODELS[0][0];
-    $('genBody').replaceChildren(
+    $('genH').textContent = sug ? 'Suggested text' : 'New text by Gemini'; $('genSingle').hidden = !sug; $('genBody').hidden = !!ctl && !!sug;
+    $('genBody').replaceChildren(...[
+      sug && mk('p', null, nw ? 'Gemini writes a text that makes sense, with words from your vocabulary.' : 'Gemini writes a text that makes sense. Your vocabulary is empty, so it chooses the words.'),
       f('Words', seg('Words', 'genWords', [50, 100, 200, 400, 800].map(v => [v, String(v)])), n),
       /* Easy levels start with vowel marks, harder ones without; the box can still be changed */
       f('Difficulty', seg('Difficulty', 'genLevel', [['child', 'Child'], ['beginner', 'Beginner'], ['intermediate', 'Intermediate'], ['advanced', 'Advanced']], v => { settings.genNikud = /child|beginner/.test(v); })),
-      f('', check('genVocab', `Use words from my vocabulary (${nw})`, !nw), check('genNikud', 'Vowel marks')),
-      f('Topic', h('input', { type: 'text', id: 'genTopic', maxLength: 200, value: topic, placeholder: 'Leave empty for a surprise', ariaLabel: 'Topic' })),
+      f('', !sug && check('genVocab', `Use words from my vocabulary (${nw})`, !nw), check('genNikud', 'Vowel marks')),
+      !sug && f('Topic', h('input', { type: 'text', id: 'genTopic', maxLength: 200, value: topic, placeholder: 'Leave empty for a surprise', ariaLabel: 'Topic' })),
       f('Model', h('select', { ariaLabel: 'Model', onchange: e => { settings.genModel = e.target.value; saveSettings(); } }, MODELS.map(([v, t]) => h('option', { value: v, selected: v === settings.genModel }, t)))),
-      ...(key ? [] : [f('API key', h('input', { type: 'password', id: 'genKey', autocomplete: 'off', spellcheck: false, placeholder: 'Paste your Gemini API key', ariaLabel: 'API key' })),
-        h('p', { className: 'muted' }, 'A free key from Google, without a payment card. It is kept in this browser and sent only to Google. ', h('a', { href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener' }, 'Create a free key'), '. Google may use free requests to improve its products.')]));
+      ...(key ? [] : [h('p', {}, mk('b', null, 'Once on each device: '), 'get a free key from Google. Open ', h('a', { href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener' }, 'Google AI Studio'), ', sign in, press “Create API key” if there is none, copy it and paste it here. ', button('Guide', () => Guide.open('gemini'), 'small')),
+        f('API key', h('input', { type: 'password', id: 'genKey', autocomplete: 'off', spellcheck: false, placeholder: 'Paste your Gemini API key', ariaLabel: 'API key' })),
+        h('p', { className: 'muted' }, 'The key is kept in this browser and sent only to Google. Google may use free requests to improve its products.')])].filter(Boolean));
     $('genForget').hidden = !key;
   }
   async function write() {
@@ -102,15 +117,17 @@ const Gemini = (() => {
     msg('');
     if (!key) { msg('Enter your API key first.'); $('genKey').focus(); return; }
     if (!/^[\x21-\x7e]+$/.test(key)) { msg('This does not look like an API key.'); return; }
-    ctl = new AbortController(); $('genGo').disabled = true; stat('Gemini is thinking…');
+    ctl = new AbortController(); $('genGo').disabled = true; $('genBody').hidden = !!sug; stat('Gemini is thinking…');
     let shown = 0;
     try {
-      const t = await call(key, $('genTopic').value.trim(), s => { const now = Date.now(); if (now - shown < 1500) return; shown = now; stat(`Writing… ${hebWords(s)} of about ${settings.genWords} words`); }, () => stat('Trying another Gemini model…'));
+      const t = await call(key, $('genTopic') ? $('genTopic').value.trim() : '', s => { const now = Date.now(); if (now - shown < 1500) return; shown = now; stat(`Writing… ${hebWords(s)} of about ${settings.genWords} words`); }, () => stat('Trying another Gemini model…'));
       if (typed && !getKey()) setKey(typed);
       if (t.title) { data.genTitles = [plain(t.title), ...data.genTitles].slice(0, 20); Store.save('genTitles'); }
       const html = h('div', {}, t.title && h('h2', {}, t.title), t.paragraphs.map(p => h('p', {}, p))).innerHTML, x = Docs.openHtml(html, { src: 'gemini', title: t.title || 'Text by Gemini' });
       if (!x) throw fail('The text has no Hebrew in it. Try again.');
       $('genDlg').close(); App.openText(x, 0);
+      const mine = new Set(words().map(v => v.k)), inText = new Set((x.text || '').split(/\s+/).map(w => plain(trimWord(w))).filter(w => mine.has(w))).size;
+      if (sug && inText) hint(`${plural(inText, 'word')} from your vocabulary in this text.`);
       if (t.model !== settings.genModel) hint(`Written by ${MODELS.find(m => m[0] === t.model)[1].split(':')[0]}, because your chosen model was not available.`);
     } catch (e) {
       if (ctl.signal.aborted) msg(ctl.signal.reason === 'idle' ? 'Gemini did not answer in time. Try again.' : '');
@@ -119,6 +136,8 @@ const Gemini = (() => {
   }
   $('genForm').addEventListener('submit', e => { e.preventDefault(); write(); });
   $('genForget').addEventListener('click', async () => { if (await ask('Remove the API key?', ['It is removed from this browser. You can paste it again later.'], 'Remove')) { setKey(''); render(); } });
-  $('genDlg').addEventListener('close', () => { if (ctl) ctl.abort('closed'); });
-  return { open() { hint2('genMsg', ''); $('genStat').textContent = ''; render(); openDialog($('genDlg')); } };
+  $('genDlg').addEventListener('close', () => { if (ctl && !$('genDlg').open) ctl.abort('closed'); });
+  $('genSingle').addEventListener('click', () => { $('genDlg').close(); App.singleWords(); });
+  function show(s) { if (ctl) return; sug = s; hint2('genMsg', ''); $('genStat').textContent = ''; render(); if (!$('genDlg').open) openDialog($('genDlg')); }
+  return { get ready() { return !!getKey(); }, open() { show(null); }, suggest(ids = null) { show({ ids }); if (getKey()) write(); } };
 })();

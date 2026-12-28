@@ -21,6 +21,17 @@ const Vocab = (() => {
   /* The number of words to review now, on the tab */
   function badge() { const p = plan(), n = p.due.length + p.neu.length, b = $('dueBadge'); b.textContent = n; b.hidden = !n; }
 
+  function archive(v, on = true) { v.archived = on; touch(v); badge(); ReadMode.mark(); }
+  /* The own judgement after a reading. g: 0 did not know it, 2 knew it, 'archive' known by heart. “Knew it” moves the review date only of
+     words that are new or due, like the trainer. Returns what happened and how to undo it */
+  function judge(v, g) {
+    if (g === 'archive') { archive(v); return { text: 'Archived', undo: () => archive(v, false) }; }
+    if (g && v.s && !isDue(v)) return { text: 'Review date stays: ' + fmtDate(v.s.d), undo() {} };
+    const was = v.s ? { ...v.s } : null, k = dayKey(), count = n => { const d = data.answers[k] || (data.answers[k] = { n: 0, ok: 0, nw: 0 }); d.n = Math.max(0, d.n + n); if (g) d.ok = Math.max(0, d.ok + n); if (!was) d.nw = Math.max(0, d.nw + n); Store.save('answers'); badge(); };
+    v.s = next(v, g && !was ? 3 : g); touch(v, 'su'); count(1);
+    return { text: 'Again in ' + when(v.s), undo() { if (was) v.s = was; else delete v.s; touch(v, 'su'); count(-1); } };
+  }
+
   async function add(word, o = {}) {
     const w = trimWord(word.trim());
     let v = find(w);
@@ -183,6 +194,7 @@ const Vocab = (() => {
     hint(`${plural(r.added, 'word')} added, ${plural(r.filled, 'word')} completed.`); render();
   });
   return {
+    archive, judge,
     EXERCISE, find, valid, add, put, fill, touch, remove, save, heb, badge, toPractise, practised, next, when, plan, answersOn, active, render, level, importWords,
     start: () => Trainer.start('mix'), back: () => Trainer.back(), pause: () => Trainer.pause(), key: e => Trainer.key(e)
   };

@@ -7,7 +7,7 @@
    So no other code has to say what it changed: Store.save names the kind, and the comparison finds the records.
    The address and the key are secret: they are never in a backup, in the address bar or in this repository. */
 const Sync = (() => {
-  const LINK = /#sync=([\w-]{20,200})\.(\w{16,100})\s*$/, HELP = 'https://github.com/ingoor/hebrew-trainer/tree/main/google-sheet#readme';
+  const LINK = /#sync=([\w-]{20,200})\.(\w{16,100})\s*$/;
   const MIN = 6e4, LONG = 8000, BATCH = 1200, BATCH_SIZE = 1.5e6, EARLIEST = 3e12;
   let timer = 0, due = 0, running = false, moving = false, again = false, applying = false, wait = MIN, panelEl = null, got = null;
   const stuck = new Set(), z = () => data.sync, now = () => Date.now();
@@ -391,7 +391,7 @@ const Sync = (() => {
     draw();
   }
   function draw() {
-    const s = z(), help = h('a', { href: HELP, target: '_blank', rel: 'noopener' }, 'How to set it up');
+    const s = z(), help = button('How to set it up', () => Guide.open('sync'), 'small');
     if (!s) {
       const i = h('input', { type: 'text', placeholder: '…#sync=…', autocomplete: 'off', spellcheck: false, ariaLabel: 'Connection link' });
       const go = () => { const m = i.value.trim().match(LINK); if (!m) { hint2('syncMsg', 'This is not a connection link. Copy the whole link from the tab “Connect” of your sheet.'); return; } i.value = ''; confirmLink(m); };
