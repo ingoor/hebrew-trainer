@@ -54,12 +54,13 @@ const Model = (() => {
   }
   function stop() { clearTimeout(timer); cancelAnimationFrame(raf); playing = false; }
   function still() { stop(); draw(LETTERS[ch], Infinity, 0); }
-  function play() {
+  /* asked: with the button. Then it always plays, also when "Still picture" is set */
+  function play(asked) {
     stop();
     const L = LETTERS[ch];
-    if (!L || settings.animMode === 'off' || !settings.showModel) { draw(L, Infinity, 0); return; }
+    if (!L || (settings.animMode === 'off' && !asked)) { draw(L, Infinity, 0); return; }
     playing = true;
-    if (settings.animMode === 'steps' || App.eink || reduceMotion.matches) {
+    if (settings.animMode !== 'smooth' || App.eink || reduceMotion.matches) {
       const frames = [];
       L.strokes.forEach((s, k) => {
         const len = L.lens[k], n = Math.max(2, Math.round(len / 36));
@@ -86,7 +87,7 @@ const Model = (() => {
   }
   function show(c, autoplay) {
     ch = c;
-    $('modelPrint').textContent = c || ''; $('modelName').textContent = c ? LETTER_EN[c] || '' : '';
+    $('modelName').textContent = c ? LETTER_EN[c] || '' : '';
     $('strokeCount').textContent = c ? strokeWord(LETTERS[c].strokes.length) : '';
     if (c && autoplay) play(); else still();
   }
@@ -113,6 +114,10 @@ const Pad = (() => {
     if (mark) { const t = svgEl('text', { x: FRAME.x1 - 8, y: FRAME.y0 + 44, class: 'p-mark' }); t.textContent = mark; svg.append(t); }
   }
   function layout() {
+    if (settings.writeUnit !== 'letter') return;
+    const room = writeRoom(), z = settings.writeSize / 100;
+    if (!room.width) return;
+    boxSize(Math.min(room.width, room.height * 1.25) * z, Math.min(room.height, room.width / (FRAME_W / (LINES_Y1 - LINES_Y0))) * z);
     const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const F = padFrameFor(r.width, r.height);
@@ -163,7 +168,7 @@ const Pad = (() => {
   frame.addEventListener('pointercancel', end);
   frame.addEventListener('contextmenu', e => e.preventDefault());
   frame.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no scrolling or zooming on the pad
-  if ('ResizeObserver' in window) new ResizeObserver(() => { if (activeId === null) layout(); }).observe(frame);
+  if ('ResizeObserver' in window) { const o = new ResizeObserver(() => { if (activeId === null) layout(); }); o.observe($('padPanel')); o.observe($('writeOrig')); }
   return {
     layout, redraw,
     clear() { strokes = []; cur = null; activeId = null; redraw(); },
@@ -179,13 +184,12 @@ const Pad = (() => {
 /* ---------- writing: write, check, accept ---------- */
 const WriteMode = (() => {
   const origEl = $('writeOrig'), written = $('written'), result = $('result'), meaning = meaningLine($('writeMeaning'));
-  let x = null, src = '', parts = [], k = 0, m = null, size = '', script = '';
+  let x = null, src = '', parts = [], k = 0, m = null, size = '';
   const multi = () => settings.writeUnit !== 'letter', longest = () => (settings.writeUnit === 'text' ? 60 : settings.writePart), sizeKey = () => settings.writeUnit + longest();
   let pos = 0, ink = [], run = null, wrongWords = new Set(), spans = [];
   let phase = 'write', last = null, wrong = null, checkTimer = 0, nextTimer = 0;      // phase: write | ok (about to move on) | wrong
 
   function open(entry, from) {
-    if (script !== settings.script) { script = settings.script; buildLetters(script); m = null; }
     const again = x === entry && src === Texts.bodyOf(entry) && size === sizeKey() && m;
     if (!again) { x = entry; src = Texts.bodyOf(x); size = sizeKey(); parts = splitParts(src, longest()); }
     const want = partAt(parts, from != null ? from : x.place.write || 0);
@@ -199,7 +203,7 @@ const WriteMode = (() => {
   function skip() { while (pos < m.targets.length && !writable(pos)) pos++; }
   function start() {
     m = textModel(parts[k].text);
-    pos = 0; ink = []; last = wrong = null; wrongWords = new Set(); run = new Run('write', script);
+    pos = 0; ink = []; last = wrong = null; wrongWords = new Set(); run = new Run('write', 'cursive');
     Texts.place(x, 'write', parts[k].from, Docs.bodySec(x));
     Speech.stopAll(); meaning.clear(); sheet.reset();
     renderOrig(); skip(); paint();
@@ -355,14 +359,14 @@ const WriteMode = (() => {
   $('checkBtn').addEventListener('click', () => { if (multi()) sheet.check(); else check(); });
   $('undoBtn').addEventListener('click', () => { if (multi()) sheet.undo(); else if (phase === 'write') { clearTimeout(checkTimer); Pad.undo(); if (Pad.count()) penUp(); } else if (phase === 'wrong') again(); });
   $('clearPadBtn').addEventListener('click', () => { if (multi()) sheet.clear(); else if (phase !== 'ok') again(); });
-  $('replayBtn').addEventListener('click', () => Model.play());
+  $('replayBtn').addEventListener('click', () => Model.play(true));
   $('undoLetterBtn').addEventListener('click', undoLast);
   $('modelBtn').addEventListener('click', () => { const s = multi() ? 'showModelMulti' : 'showModel'; settings[s] = !settings[s]; saveSettings(); refresh(); });
   $('unitSel').addEventListener('change', e => { settings.writeUnit = e.target.value; saveSettings(); refresh(); });
   $('zoomBtn').addEventListener('click', () => { settings.zoom = !settings.zoom; saveSettings(); App.classes(); refresh(); });
   for (const [id, d] of [['sizeDownBtn', -10], ['sizeUpBtn', 10]]) $(id).addEventListener('click', () => { settings.writeSize = clamp(settings.writeSize + d, ...RANGES.writeSize); saveSettings(); refresh(); });
+  for (const [id, d] of [['textDownBtn', -4], ['textUpBtn', 4]]) $(id).addEventListener('click', () => { settings.writeText = clamp(settings.writeText + d, ...RANGES.writeText); saveSettings(); refresh(); });
   $('outlineBtn').addEventListener('click', () => { settings.showOutline = !settings.showOutline; saveSettings(); refresh(); });
-  $('scriptSel').addEventListener('change', e => { settings.script = e.target.value; saveSettings(); refresh(); });
   origEl.addEventListener('click', e => {
     const w = e.target.closest('.w');
     if (w) { const wd = m.words[+w.dataset.w]; WordPop.open(w, wd.say, { ctx: sentenceAround(m.text, countWords(m.targets.slice(0, wd.start).map(t => t.ch).join(''))), src: Texts.titleOf(x) }); }
@@ -370,18 +374,18 @@ const WriteMode = (() => {
   function controls() {
     const v = $('writeView'), model = multi() ? settings.showModelMulti : settings.showModel;
     v.classList.toggle('no-model', !model); v.classList.toggle('pad-left', settings.padSide === 'left'); v.classList.toggle('multi', multi());
-    v.style.setProperty('--size', settings.writeSize / 100);
+    v.style.setProperty('--wt', settings.writeText + 'px');
+    $('textDownBtn').disabled = settings.writeText <= RANGES.writeText[0]; $('textUpBtn').disabled = settings.writeText >= RANGES.writeText[1];
     $('padStage').hidden = multi(); $('sheetStage').hidden = !multi(); $('pageNav').hidden = settings.writeUnit !== 'text'; $('undoLetterBtn').hidden = multi();
     for (const id of ['undoBtn', 'clearPadBtn', 'checkBtn']) if (!multi()) $(id).disabled = false;
     $('unitSel').value = settings.writeUnit; $('sizeOut').textContent = settings.writeSize + '%'; $('sizeDownBtn').disabled = settings.writeSize <= RANGES.writeSize[0]; $('sizeUpBtn').disabled = settings.writeSize >= RANGES.writeSize[1];
     $('zoomBtn').setAttribute('aria-pressed', settings.zoom); $('zoomBtn').title = $('zoomBtn').ariaLabel = settings.zoom ? 'Show everything again' : 'More room for writing'; $('zoomBtn').replaceChildren(icon(settings.zoom ? 'zoom-out' : 'zoom-in'));
     $('modelBtn').setAttribute('aria-pressed', model); $('outlineBtn').setAttribute('aria-pressed', settings.showOutline);
-    $('scriptSel').value = settings.script;
   }
   function refresh() {
     controls();
     if (!m) return;
-    if (script !== settings.script || size !== sizeKey()) { leave(); open(x); return; }
+    if (size !== sizeKey()) { leave(); open(x); return; }
     if (multi()) { requestAnimationFrame(() => { sheet.layout(); Model.still(); }); paint(); return; }
     Pad.show({ outline: phase === 'write' && settings.showOutline ? expected() : null });
     requestAnimationFrame(() => { Pad.layout(); Model.still(); });

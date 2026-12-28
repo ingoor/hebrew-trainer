@@ -13,7 +13,7 @@ run('writing', async ({ page, ok }) => {
     ok(`${script}: 27 letters`, r.n === 27, r.n); ok(`${script}: every letter is accepted as itself`, !r.no.length, r.no); ok(`${script}: other letters are refused`, r.refused / r.all > 0.93, r);
     console.log(`  ${script}: ${r.refused} of ${r.all} other letters refused; accepted: ${r.wrongOk.join(' ')}`);
   }
-  await p.evaluate(() => { buildLetters(settings.script); settings.autoCheck = 'off'; settings.animMode = 'off'; });
+  await p.evaluate(() => { buildLetters('cursive'); settings.autoCheck = 'off'; settings.animMode = 'off'; });
   /* Real pointer input on the pad */
   const draw = async ch => {
     const pts = await p.evaluate(ch => { const r = document.getElementById('padInk').getBoundingClientRect(), k = r.width / (FRAME.x1 - FRAME.x0); return LETTERS[ch].strokes.map(s => s.filter((_, i) => i % 3 === 0 || i === s.length - 1).map(([x, y]) => [r.left + (x - FRAME.x0) * k, r.top + (y - FRAME.y0) * k])); }, ch);
@@ -40,9 +40,10 @@ run('writing', async ({ page, ok }) => {
   await draw('נ'); await p.click('#checkBtn'); await draw('ה'); await p.click('#checkBtn').catch(() => {}); await p.waitForTimeout(300);
   ok('finished: card and rating', await p.isVisible('#cardWrap') && (await prog()).done, await res()); ok('full stop at the end is skipped', (await p.textContent('#cardIn')).includes('inished'));
   s = await p.evaluate(() => [skillData('cursive').progress.length, skillData('print').progress.length, skillData('type').progress.length]); ok('stored for cursive only', s.join() === '1,0,0', s);
-  /* print */
-  await p.click('#cardIn >> text=Again'); await p.selectOption('#scriptSel', 'print'); await p.waitForTimeout(150); await draw('ש'); await p.click('#checkBtn'); ok('print letters', (await res()).includes('Correct'), await res());
-  s = await p.evaluate(() => [skillData('cursive').progress.length, skillData('print').progress.length]); ok('print has its own statistics', s.join() === '1,1', s);
+  /* always cursive, also when print was saved; what was recorded for print stays and can still be seen */
+  await p.click('#cardIn >> text=Again'); await p.waitForTimeout(150); await draw('ש'); await p.click('#checkBtn'); ok('again', (await res()).includes('Correct'), await res());
+  s = await p.evaluate(() => { const names = () => { Progress.renderStats(); return [...document.querySelectorAll('#statsBox .seg button')].map(b => b.textContent).join(); }, a = names(); skillData('print').progress.push({ ...skillData('cursive').progress[0], id: 'x' }); const b = names(); skillData('print').progress.pop(); return [document.querySelector('#scriptSel'), 'script' in cleanSettings({ script: 'print' }), App.run.skill, a, b]; });
+  ok('no choice of print', !s[0] && !s[1] && s[2] === 'cursive' && s[3] === 'Typing,Writing cursive' && s[4] === 'Typing,Writing cursive,Writing print', s);
   /* finger ignored after a pen; model and outline buttons; resize keeps the ink */
   await p.waitForTimeout(900); const fire = (type, kind) => p.evaluate(([t, k]) => { const f = document.getElementById('padFrame'), r = f.getBoundingClientRect(); f.dispatchEvent(new PointerEvent(t, { pointerId: k === 'pen' ? 5 : 6, pointerType: k, clientX: r.left + 50, clientY: r.top + 50, bubbles: true, cancelable: true, pressure: .5 })); }, [type, kind]);
   await fire('pointerdown', 'pen'); await fire('pointerup', 'pen'); const c1 = await p.evaluate(() => Pad.count()); await fire('pointerdown', 'touch'); await fire('pointerup', 'touch'); ok('a hand on the screen does not draw while a pen is used', c1 === 1 && await p.evaluate(() => Pad.count()) === 1);

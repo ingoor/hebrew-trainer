@@ -52,7 +52,7 @@ const OldApps = (() => {
     if (obj(w)) take(w, { ...both, ...same('showOutline autoCheck strictness penOnly usePressure inkWidth padSide zoom writeSize autoPlay animMode animSpeed sayLetter'), hideModel: '!showModel', hideModelMulti: '!showModelMulti' });
     if (obj(t)) take(t, { ...both, ...same('showHands animateHands spellLetters autoSelect inputMode keyLabels'), hideKeyboard: '!showKeyboard', highlightNextKey: 'highlightKey', wordCount: 'suggestWords' });
     const plainKey = k => { try { return String(localStorage.getItem(k) || '').replace(/"/g, ''); } catch (_) { return ''; } };
-    for (const [k, n] of [['hebrew-writing-trainer.script.v1', 'script'], ['hebrew-writing-trainer.unit.v1', 'writeUnit']]) if (CHOICES[n].includes(plainKey(k))) s[n] = plainKey(k);
+    for (const [k, n] of [['hebrew-writing-trainer.unit.v1', 'writeUnit']]) if (CHOICES[n].includes(plainKey(k))) s[n] = plainKey(k);
     const o = get('hto'), g = get('hgen');
     if (obj(o)) {
       take({ ...o, size: String(o.size), mix: Array.isArray(o.mix) ? o.mix.join(',') : null }, { neu: 'newPerDay', size: 'roundSize', goal: 'cardGoal', dir: 'cardSide', auto: 'cardSay', vowels: 'showVowels', done: 'learned', mix: 'mix' });
