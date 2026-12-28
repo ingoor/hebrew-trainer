@@ -12,10 +12,10 @@ Open it: https://ingoor.github.io/hebrew-trainer/ (works offline after the first
 - **Suggested texts** are written by Gemini around the words of the vocabulary that are due, so that they make sense. This needs a free key from Google on each device.
 - **Read:** contents, sections that follow while scrolling, copy mode, meaning while pointing, right click to add a word. At the end, or with Self-check, you say how well you understood the text and which words you knew.
 - **Type:** Hebrew or phonetic keyboard, keys on the screen, hands that show the finger, speech for letters and words, wrong letters corrected by themselves or by hand.
-- **Write:** letter by letter, word by word or a whole text on pages, cursive or print, stroke order, a view with more room. The text to copy is right above the writing box; both have their own size.
+- **Write:** letter by letter, word by word or a whole text on pages, always cursive, stroke order, a view with more room. The text to copy is right above the writing box; both have their own size.
 - **Words, in every mode:** tap a word to hear it, translate it (own vocabulary, built-in dictionary, Google, MyMemory) add it to the vocabulary, or archive it when you know it by heart. Words of the vocabulary that are not archived have a dotted underline in all three modes, also with prefixes (בשוק for שוק), in the line below the text and in example sentences.
 - **Vocabulary:** seven exercises with spaced repetition (smart mix, flashcards, multiple choice, listening, typing, handwriting, fill the gap) and matching pairs, starter words, adding many words, statistics, export and import.
-- **Statistics per skill** (typing, writing cursive, writing print): wrong letters, rating, records, charts.
+- **Statistics per skill** (typing, writing; also writing print if it was practised earlier): wrong letters, rating, records, charts.
 - **Shared by all modes:** streak, daily goal in minutes or texts, badges, voice, look, text size.
 - **Two looks:** Paper (colour) and E-ink (black and white, no movement), each light and dark.
 - **Copy from the older apps** (Settings › Data): reads their data, books and settings in the same browser and never changes them.

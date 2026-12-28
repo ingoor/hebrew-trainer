@@ -14,7 +14,7 @@ const DEFAULTS = Object.freeze({
   typePart: 25, inputMode: 'map', keyLabels: 'hebrew', showKeyboard: true, highlightKey: true, showHands: true, animateHands: true,
   autoSelect: true, showErrors: true, meaningPlace: 'line',
   // writing
-  script: 'cursive', writeUnit: 'letter', writePart: 6, showModel: true, showModelMulti: false, showOutline: true, autoCheck: '1.5', strictness: 'normal', penOnly: true, usePressure: true,
+  writeUnit: 'letter', writePart: 6, showModel: true, showModelMulti: false, showOutline: true, autoCheck: '1.5', strictness: 'normal', penOnly: true, usePressure: true,
   inkWidth: 'medium', padSide: 'right', writeSize: 100, writeText: 36, zoom: false, autoPlay: true, animMode: 'steps', animSpeed: 'normal', writeMeaning: 'reach',
   // vocabulary
   newPerDay: 10, cardSide: 'mix', roundSize: '20', cardGoal: 30, cardSay: true, showVowels: true, learned: 'ask', mix: 'flash,choice,listen,type,write,gap'
@@ -24,7 +24,7 @@ const LOCAL_SETTINGS = new Set(['fontSize', 'voiceURI', 'inputMode', 'keyLabels'
 const CHOICES = {
   goalType: ['minutes', 'texts'], genLevel: ['child', 'beginner', 'intermediate', 'advanced'], meaningPlace: ['line', 'word'], writeUnit: ['letter', 'word', 'text'], writeMeaning: ['reach', 'done'],
   roundSize: ['10', '20', '30', '50', 'all'], learned: ['ask', 'auto', 'keep'],
-  inputMode: ['map', 'os', 'phonetic'], keyLabels: ['hebrew', 'de', 'us'], historySessions: ['3', '5', '10', '20', 'all'], script: ['cursive', 'print'],
+  inputMode: ['map', 'os', 'phonetic'], keyLabels: ['hebrew', 'de', 'us'], historySessions: ['3', '5', '10', '20', 'all'],
   autoCheck: ['off', '0.5', '1', '1.5', '2', '3'], strictness: ['relaxed', 'normal', 'strict'], inkWidth: ['thin', 'medium', 'thick'], padSide: ['right', 'left'],
   animMode: ['steps', 'smooth', 'off'], animSpeed: ['slow', 'normal', 'fast'], cardSide: ['mix', 'he', 'en']
 };
@@ -46,6 +46,8 @@ const SKILLS = {
   cursive: { name: 'Writing cursive', min: 10, full: 20, verb: 'written' },
   print: { name: 'Writing print', min: 10, full: 20, verb: 'written' }
 };
+/* Writing is always cursive. What was recorded for print earlier is kept, and shown only where there is some */
+const shownSkills = () => Object.keys(SKILLS).filter(s => s !== 'print' || skillData(s).progress.length);
 const emptyAgg = () => ({ att: {}, miss: {}, count: 0 });
 const emptySkill = () => ({ sessions: [], archive: emptyAgg(), progress: [], old: null, foldT: 0 });      // foldT: sessions up to then are added up in archive
 const blank = () => ({

@@ -6,7 +6,7 @@ const App = {
   get eink() { return document.documentElement.dataset.look === 'eink'; },
   get practising() { return this.ready && this.tab === 'practice' && !document.querySelector('dialog[open]') && !document.hidden && !this.paused && !this.busy; },
   get run() { return this.ready && !this.busy ? MODES[this.mode].run : null; },
-  get skill() { return this.mode === 'type' ? 'type' : this.mode === 'write' ? settings.script : data.ui.skill; },
+  get skill() { return this.mode === 'type' ? 'type' : this.mode === 'write' ? 'cursive' : data.ui.skill; },
 
   /* ---------- tabs and modes ---------- */
   showTab(tab) {
@@ -31,7 +31,7 @@ const App = {
     WordPop.hide(); closeCards();
     MODES[this.mode].leave();                       // before App.mode changes: reading saves its place only while it is the mode
     this.mode = mode; data.ui.mode = mode; Store.save('ui');
-    if (mode === 'type') data.ui.skill = 'type'; else if (mode === 'write') data.ui.skill = settings.script;
+    if (mode === 'type') data.ui.skill = 'type'; else if (mode === 'write') data.ui.skill = 'cursive';
     showModeView();
     if (this.tab !== 'practice') this.showTab('practice');
     return this.enter(from, sec);
@@ -284,7 +284,7 @@ const Settings = (() => {
       group('Typing', range('typePart', 'Longest part', ' words', 5), choice('inputMode', 'Keyboard', [['map', 'Hebrew places, works with any keyboard'], ['phonetic', 'By sound: a = א, b = ב, Shift for final letters'], ['os', 'My keyboard is set to Hebrew']]), choice('keyLabels', 'Your keyboard', [['hebrew', 'Hebrew letters only'], ['de', 'German (QWERTZ), show both'], ['us', 'English (QWERTY), show both']]), check('showKeyboard', 'Show the keyboard'), check('highlightKey', 'Mark the next key'),
         check('showHands', 'Show the hands on the keyboard'), check('animateHands', 'Move the hands', 'Never in the E-ink look'), check('spellLetters', 'Say each letter'),
         check('autoSelect', 'Type over a wrong letter', 'Off: remove it with Backspace first.'), check('showErrors', 'Mark wrong letters'), choice('meaningPlace', 'Show the meaning', [['line', 'Below the text'], ['word', 'Above the word, for 3 seconds']])),
-      group('Writing', choice('writeUnit', 'Write', [['letter', 'Letter by letter'], ['word', 'Word by word'], ['text', 'The whole text, on pages']]), range('writePart', 'Longest part', ' words', 1, 'Letter by letter and word by word'), choice('script', 'Script', [['cursive', 'Cursive'], ['print', 'Print']]), check('sayLetter', 'Say each letter'), check('showModel', 'Show how to write it, letter by letter'), check('showModelMulti', 'Show how to write it, word or text'),
+      group('Writing', choice('writeUnit', 'Write', [['letter', 'Letter by letter'], ['word', 'Word by word'], ['text', 'The whole text, on pages']]), range('writePart', 'Longest part', ' words', 1, 'Letter by letter and word by word'), check('sayLetter', 'Say each letter'), check('showModel', 'Show how to write it, letter by letter'), check('showModelMulti', 'Show how to write it, word or text'),
         range('writeText', 'Size of the text to copy', ' px', 4), range('writeSize', 'Size of the writing', '%', 10), choice('writeMeaning', 'Show the meaning', [['reach', 'When a word begins'], ['done', 'When a word is finished']]), check('showOutline', 'Show the outline on the pad'),
         choice('animMode', 'Stroke order', [['steps', 'In steps'], ['smooth', 'Smooth'], ['off', 'Still picture']]), choice('animSpeed', 'Its speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]), check('autoPlay', 'Play it by itself'),
         choice('autoCheck', 'Check after', [['off', 'Only with the button'], ...['0.5', '1', '1.5', '2', '3'].map(v => [v, v + ' s'])]), choice('strictness', 'Check', [['relaxed', 'Relaxed'], ['normal', 'Normal'], ['strict', 'Strict']]),
@@ -310,7 +310,7 @@ const Settings = (() => {
 /* Standard settings, or the statistics of one skill from the start */
 async function reset(what) {
   if (what === 'settings') { if (await ask('Use the standard settings?', ['Your texts, words and statistics stay.'], 'Use them')) { Object.assign(settings, DEFAULTS); Settings.changed(); Settings.render(); if (App.mode === 'write') MODES.write.refresh(); hint('The standard settings are back.'); } return; }
-  const skill = data.ui.skill, pick = h('select', { ariaLabel: 'Skill' }, Object.keys(SKILLS).map(s => h('option', { value: s, selected: s === skill }, SKILLS[s].name)));
+  const skill = data.ui.skill, pick = h('select', { ariaLabel: 'Skill' }, shownSkills().map(s => h('option', { value: s, selected: s === skill }, SKILLS[s].name)));
   const text = what === 'letters' ? 'The wrong letters of all sessions are deleted, so the weak letters start again.' : 'All sessions, records and badges of this skill are deleted, and their time in the daily goal.';
   if (!await ask(what === 'letters' ? 'Delete the letter statistics?' : 'Delete ratings and records?', [h('label', { className: 'set' }, h('span', {}, 'For'), pick), text + ' This cannot be undone.'], 'Delete')) return;
   resetSkill(pick.value, what);
@@ -464,11 +464,11 @@ function chooseLook() {
   Look.init();
   await Store.load();
   settings = data.settings;
-  buildLetters(settings.script);
+  buildLetters('cursive');
   Settings.changed();
   if (!data.texts.length) Texts.add(EXAMPLE_TEXT, 'example');
   App.mode = MODES[data.ui.mode] ? data.ui.mode : 'read';
-  if (!SKILLS[data.ui.skill]) data.ui.skill = 'type';
+  if (!shownSkills().includes(data.ui.skill)) data.ui.skill = 'type';
   App.text = Texts.find(data.ui.textId) || data.texts[0];
   data.ui.textId = App.text.id;
   App.ready = true;

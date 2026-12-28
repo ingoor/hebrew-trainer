@@ -132,7 +132,7 @@ const Progress = (() => {
   }
 
   /* ---------- screens ---------- */
-  const skillPicker = redraw => h('div', { className: 'seg', role: 'group', ariaLabel: 'Skill' }, skillNames.map(s => { const b = button(SKILLS[s].name, () => { data.ui.skill = s; Store.save('ui'); redraw(); }); b.setAttribute('aria-pressed', data.ui.skill === s); return b; }));
+  const skillPicker = redraw => h('div', { className: 'seg', role: 'group', ariaLabel: 'Skill' }, shownSkills().map(s => { const b = button(SKILLS[s].name, () => { data.ui.skill = s; Store.save('ui'); redraw(); }); b.setAttribute('aria-pressed', data.ui.skill === s); return b; }));
   const charLabel = c => (c === ' ' ? 'Space' : c === '\n' ? 'Enter' : null);
   function missList(agg) {
     const items = Object.entries(agg.miss).filter(([, m]) => m.n > 0).map(([ch, m]) => { const tries = Math.max(agg.att[ch] || 0, m.n); return { ch, n: m.n, tries, rate: m.n / tries, inst: m.inst || {} }; })
@@ -170,7 +170,7 @@ const Progress = (() => {
     const NAMES = { read: 'Read', type: 'Type', write: 'Write', cards: 'Flashcards' }, min = SKILLS[skill].min;
     const week = K.counted.filter(p => dayIndex(tsOf(p)) >= today - 6), before = K.counted.filter(p => { const d = dayIndex(tsOf(p)); return d >= today - 13 && d < today - 6; }), wa = aggregate(week), wb = aggregate(before), r = K.rec, all = skillData(skill).progress;
     const badge = x => { const on = data.badges[x.id]; return h('li', { className: 'bdg' + (on ? ' on' : ''), title: x.need }, mk('span', 'b-icon', on ? '★' : '☆'), h('span', {}, mk('b', null, x.name), mk('span', 'muted', on ? 'Earned ' + fmtDate(on) : x.need))); };
-    const groups = [...new Set(BADGES.map(x => x.group))];
+    const shown = shownSkills(), list = BADGES.filter(x => shown.includes(x.id.split('.')[0]) || !SKILLS[x.id.split('.')[0]]), groups = [...new Set(list.map(x => x.group))];
     const charts = h('div', { className: 'charts', id: 'charts' }, h('figure', {}, mk('figcaption', null, 'Accuracy'), h('div', { id: 'chartAcc' })), h('figure', {}, mk('figcaption', null, 'Speed (letters/min)'), h('div', { id: 'chartSpd' })), h('div', { id: 'chartTip', hidden: true }));
     $('progressBox').replaceChildren(
       h('div', { className: 'cols' },
@@ -187,7 +187,7 @@ const Progress = (() => {
         h('div', { className: 'card' }, mk('h2', null, 'Personal bests'), kv([['Fastest', r.fast ? `${Math.round(r.fast.v)} letters/min` : '–', r.fast && fmtDate(r.fast.t)], ['Most accurate', r.acc ? pct(r.acc.v) : '–', r.acc && fmtDate(r.acc.t)], ['Longest run without a mistake', r.run ? plural(r.run.v, 'letter') : '–', r.run && fmtDate(r.run.t)]]),
           mk('p', 'muted', `${num(all.reduce((a, p) => a + p.k, 0))} letters ${SKILLS[skill].verb} in ${plural(all.length, 'session')}.`))),
       h('div', { className: 'card' }, mk('h2', null, `Last ${GRAPH} rated sessions`), charts, h('details', {}, mk('summary', null, 'As a table'), h('div', { className: 'scroll', id: 'chartTable' }))),
-      h('div', { className: 'card' }, mk('h2', null, `Badges (${BADGES.filter(x => data.badges[x.id]).length} of ${BADGES.length})`), groups.map(g => [mk('h3', null, g), h('ul', { className: 'badges' }, BADGES.filter(x => x.group === g).map(badge))]).flat()));
+      h('div', { className: 'card' }, mk('h2', null, `Badges (${list.filter(x => data.badges[x.id]).length} of ${list.length})`), groups.map(g => [mk('h3', null, g), h('ul', { className: 'badges' }, list.filter(x => x.group === g).map(badge))]).flat()));
     renderCharts();
   }
 

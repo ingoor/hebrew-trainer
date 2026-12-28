@@ -88,13 +88,13 @@
       <div id="writeView" class="view" hidden>
         <div class="work">
           <div class="panel model-panel">
-            <div class="panel-head"><span id="modelPrint" lang="he"></span><span id="modelName" class="muted"></span><span id="strokeCount" class="muted"></span>
-              <button type="button" class="icon-btn" id="replayBtn" title="Show the stroke order" aria-label="Show the stroke order"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg></button></div>
-            <div class="stage"><div class="frame"><svg id="modelSvg" viewBox="0 -122 240 358" aria-hidden="true"></svg></div></div>
+            <div class="panel-head"><span id="modelName" class="muted"></span><span id="strokeCount" class="muted"></span>
+              <button type="button" class="icon-btn" id="replayBtn" title="Show the stroke order" aria-label="Show the stroke order"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg><span class="lbl">Play</span></button></div>
+            <div class="stage" id="modelStage"><div class="frame"><svg id="modelSvg" viewBox="0 -122 240 358" aria-hidden="true"></svg></div></div>
           </div>
           <div class="panel" id="padPanel">
             <div class="panel-head pad-head">
-              <span class="text-size"><button type="button" class="icon-btn" id="textDownBtn" title="Smaller text to copy" aria-label="Smaller text to copy">A−</button><button type="button" class="icon-btn" id="textUpBtn" title="Larger text to copy" aria-label="Larger text to copy">A+</button></span>
+              <span class="text-size"><span class="lbl">Text size</span><button type="button" class="icon-btn" id="textDownBtn" title="Smaller text to copy" aria-label="Smaller text to copy">A−</button><button type="button" class="icon-btn" id="textUpBtn" title="Larger text to copy" aria-label="Larger text to copy">A+</button></span>
               <button type="button" class="icon-btn" id="undoLetterBtn" title="The last letter was wrong" aria-label="The last letter was wrong"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
               <button type="button" class="icon-btn" id="undoBtn" title="Undo the last stroke" aria-label="Undo the last stroke"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></button>
               <button type="button" class="icon-btn" id="clearPadBtn" title="Clear" aria-label="Clear"><svg class="ico" aria-hidden="true"><use href="#i-eraser"/></svg></button>
@@ -127,8 +127,7 @@
         <button type="button" class="btn small" id="kbBtn" data-for="type">Keyboard</button><button type="button" class="btn small" id="handsBtn" data-for="type">Hands</button><button type="button" class="btn small" id="heatBtn" data-for="type">Weak letters</button>
         <select id="unitSel" data-for="write" aria-label="What to write at a time"><option value="letter">Letter</option><option value="word">Word</option><option value="text">Text</option></select>
         <button type="button" class="btn small" id="modelBtn" data-for="write">How to write</button><button type="button" class="btn small" id="outlineBtn" data-for="write">Outline</button>
-        <select id="scriptSel" data-for="write" aria-label="Script"><option value="cursive">Cursive</option><option value="print">Print</option></select>
-        <span class="size-set" data-for="write"><button type="button" class="icon-btn" id="sizeDownBtn" title="Write smaller" aria-label="Write smaller">−</button><span id="sizeOut"></span><button type="button" class="icon-btn" id="sizeUpBtn" title="Write larger" aria-label="Write larger">+</button></span>
+        <span class="size-set" data-for="write"><span class="lbl">Letter size</span><button type="button" class="icon-btn" id="sizeDownBtn" title="Write smaller" aria-label="Write smaller">−</button><span id="sizeOut"></span><button type="button" class="icon-btn" id="sizeUpBtn" title="Write larger" aria-label="Write larger">+</button></span>
       </span>
     </div>
   </section>

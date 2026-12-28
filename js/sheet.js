@@ -16,7 +16,14 @@ function writeRoom() {
   }
   return { width: panel.clientWidth, height: Math.max(80, height) };
 }
-function boxSize(width, height) { const s = $('padBox').style; s.width = Math.floor(width) + 'px'; s.height = Math.floor(height) + 'px'; }
+/* "How to write it" stands beside the writing box: same top, same height, and with one row also the same lines. pad: space above and below the row */
+function boxSize(width, height, pad = 0) {
+  const box = $('padBox'), head = $('modelStage').previousElementSibling, h = Math.floor(height) + 'px';
+  box.style.width = Math.floor(width) + 'px'; box.style.height = $('modelStage').style.height = h;
+  $('modelStage').style.paddingBlock = pad.toFixed(1) + 'px';
+  const gap = parseFloat(getComputedStyle($('padPanel')).rowGap) || 0;
+  head.style.marginTop = Math.max(0, box.getBoundingClientRect().top - $('padPanel').getBoundingClientRect().top - head.offsetHeight - gap) + 'px';
+}
 const makeSheet = H => {
   const multi = () => settings.writeUnit !== 'letter';
   const box = $('sheet'), svg = $('sheetSvg'), canvas = $('sheetInk'), ctx = canvas.getContext('2d');
@@ -110,7 +117,7 @@ const makeSheet = H => {
       r.height = Math.min(r.height, (Math.max(...P.map(p => p.h), 0) + 2 * PAD) * sc);
     }
     r.width = Math.max(r.width + ZOOM_W, 2 * ZOOM_W); r.height = Math.max(r.height, ZOOM_W);
-    boxSize(r.width + EDGE, r.height + EDGE);
+    boxSize(r.width + EDGE, r.height + EDGE, PAD * sc);
     Wu = r.width / sc; Hu = r.height / sc;
     pages = P.map((pg, pi) => {
       const ks = [];
