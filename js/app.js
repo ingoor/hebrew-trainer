@@ -10,7 +10,7 @@ const App = {
 
   /* ---------- tabs and modes ---------- */
   showTab(tab) {
-    if (tab !== this.tab) { this.pauseClock(); WordPop.hide(); Speech.stopAll(); Model.stop(); }
+    if (tab !== this.tab) { this.pauseClock(); WordPop.hide(); Speech.stopAll(); Model.stop(); Help.stop(); }
     this.tab = tab; this.classes();
     for (const b of $('tabs').children) b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
     for (const s of document.querySelectorAll('.tab')) s.hidden = s.id !== 'tab-' + tab;
@@ -103,7 +103,7 @@ const App = {
     const run = this.run;
     if (this.paused) { this.resume(); return; }
     if (!run || !run.c.started || run.complete) return;
-    run.pause(); this.paused = true; Speech.stopAll(); Model.stop(); WordPop.hide();
+    run.pause(); this.paused = true; Speech.stopAll(); Model.stop(); Help.stop(); WordPop.hide();
     card([mk('h2', null, 'Paused'), h('div', { className: 'row center' }, button('Continue', () => this.resume(), 'primary'), button('Start again', () => this.restart()))]);
     this.paintClock();
   },
