@@ -168,7 +168,7 @@ function closeCards() { App.paused = false; $('cardWrap').hidden = true; }
 function showModeView() {
   for (const m of Object.keys(MODES)) $(m + 'View').hidden = m !== App.mode;
   for (const b of $('modes').children) b.setAttribute('aria-pressed', b.dataset.mode === App.mode);
-  for (const e of document.querySelectorAll('[data-for]')) e.hidden = e.dataset.for !== App.mode;
+  for (const e of document.querySelectorAll('[data-for]')) e.hidden = !e.dataset.for.split(' ').includes(App.mode);
 }
 function showChip(F = Progress.facts()) {
   const G = F.goal;
@@ -285,7 +285,7 @@ const Settings = (() => {
         check('showHands', 'Show the hands on the keyboard'), check('animateHands', 'Move the hands', 'Never in the E-ink look'), check('spellLetters', 'Say each letter'),
         check('autoSelect', 'Type over a wrong letter', 'Off: remove it with Backspace first.'), check('showErrors', 'Mark wrong letters'), choice('meaningPlace', 'Show the meaning', [['line', 'Below the text'], ['word', 'Above the word, for 3 seconds']])),
       group('Writing', choice('writeUnit', 'Write', [['letter', 'Letter by letter'], ['word', 'Word by word'], ['text', 'The whole text, on pages']]), range('writePart', 'Longest part', ' words', 1, 'Letter by letter and word by word'), choice('script', 'Script', [['cursive', 'Cursive'], ['print', 'Print']]), check('sayLetter', 'Say each letter'), check('showModel', 'Show how to write it, letter by letter'), check('showModelMulti', 'Show how to write it, word or text'),
-        range('writeSize', 'Size', '%', 10), choice('writeMeaning', 'Show the meaning', [['reach', 'When a word begins'], ['done', 'When a word is finished']]), check('showOutline', 'Show the outline on the pad'),
+        range('writeText', 'Size of the text to copy', ' px', 4), range('writeSize', 'Size of the writing', '%', 10), choice('writeMeaning', 'Show the meaning', [['reach', 'When a word begins'], ['done', 'When a word is finished']]), check('showOutline', 'Show the outline on the pad'),
         choice('animMode', 'Stroke order', [['steps', 'In steps'], ['smooth', 'Smooth'], ['off', 'Still picture']]), choice('animSpeed', 'Its speed', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']]), check('autoPlay', 'Play it by itself'),
         choice('autoCheck', 'Check after', [['off', 'Only with the button'], ...['0.5', '1', '1.5', '2', '3'].map(v => [v, v + ' s'])]), choice('strictness', 'Check', [['relaxed', 'Relaxed'], ['normal', 'Normal'], ['strict', 'Strict']]),
         choice('inkWidth', 'Pen width', [['thin', 'Thin'], ['medium', 'Medium'], ['thick', 'Thick']]), choice('padSide', 'Writing pad', [['right', 'On the right'], ['left', 'On the left']]), check('penOnly', 'Ignore fingers when a pen is used'), check('usePressure', 'Use pen pressure')),

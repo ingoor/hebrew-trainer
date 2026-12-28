@@ -113,6 +113,10 @@ const Pad = (() => {
     if (mark) { const t = svgEl('text', { x: FRAME.x1 - 8, y: FRAME.y0 + 44, class: 'p-mark' }); t.textContent = mark; svg.append(t); }
   }
   function layout() {
+    if (settings.writeUnit !== 'letter') return;
+    const room = writeRoom(), z = settings.writeSize / 100;
+    if (!room.width) return;
+    boxSize(Math.min(room.width, room.height * 1.25) * z, Math.min(room.height, room.width / (FRAME_W / (LINES_Y1 - LINES_Y0))) * z);
     const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
     const F = padFrameFor(r.width, r.height);
@@ -163,7 +167,7 @@ const Pad = (() => {
   frame.addEventListener('pointercancel', end);
   frame.addEventListener('contextmenu', e => e.preventDefault());
   frame.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no scrolling or zooming on the pad
-  if ('ResizeObserver' in window) new ResizeObserver(() => { if (activeId === null) layout(); }).observe(frame);
+  if ('ResizeObserver' in window) { const o = new ResizeObserver(() => { if (activeId === null) layout(); }); o.observe($('padPanel')); o.observe($('writeOrig')); }
   return {
     layout, redraw,
     clear() { strokes = []; cur = null; activeId = null; redraw(); },
@@ -361,6 +365,7 @@ const WriteMode = (() => {
   $('unitSel').addEventListener('change', e => { settings.writeUnit = e.target.value; saveSettings(); refresh(); });
   $('zoomBtn').addEventListener('click', () => { settings.zoom = !settings.zoom; saveSettings(); App.classes(); refresh(); });
   for (const [id, d] of [['sizeDownBtn', -10], ['sizeUpBtn', 10]]) $(id).addEventListener('click', () => { settings.writeSize = clamp(settings.writeSize + d, ...RANGES.writeSize); saveSettings(); refresh(); });
+  for (const [id, d] of [['textDownBtn', -4], ['textUpBtn', 4]]) $(id).addEventListener('click', () => { settings.writeText = clamp(settings.writeText + d, ...RANGES.writeText); saveSettings(); refresh(); });
   $('outlineBtn').addEventListener('click', () => { settings.showOutline = !settings.showOutline; saveSettings(); refresh(); });
   $('scriptSel').addEventListener('change', e => { settings.script = e.target.value; saveSettings(); refresh(); });
   origEl.addEventListener('click', e => {
@@ -370,7 +375,8 @@ const WriteMode = (() => {
   function controls() {
     const v = $('writeView'), model = multi() ? settings.showModelMulti : settings.showModel;
     v.classList.toggle('no-model', !model); v.classList.toggle('pad-left', settings.padSide === 'left'); v.classList.toggle('multi', multi());
-    v.style.setProperty('--size', settings.writeSize / 100);
+    v.style.setProperty('--wt', settings.writeText + 'px');
+    $('textDownBtn').disabled = settings.writeText <= RANGES.writeText[0]; $('textUpBtn').disabled = settings.writeText >= RANGES.writeText[1];
     $('padStage').hidden = multi(); $('sheetStage').hidden = !multi(); $('pageNav').hidden = settings.writeUnit !== 'text'; $('undoLetterBtn').hidden = multi();
     for (const id of ['undoBtn', 'clearPadBtn', 'checkBtn']) if (!multi()) $(id).disabled = false;
     $('unitSel').value = settings.writeUnit; $('sizeOut').textContent = settings.writeSize + '%'; $('sizeDownBtn').disabled = settings.writeSize <= RANGES.writeSize[0]; $('sizeUpBtn').disabled = settings.writeSize >= RANGES.writeSize[1];

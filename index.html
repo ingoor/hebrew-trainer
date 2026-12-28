@@ -70,7 +70,7 @@
     <div class="docbar">
       <button type="button" id="chip"></button>
       <button type="button" id="docTitle" dir="auto" title="Choose another text"></button>
-      <span class="sizes"><button type="button" class="icon-btn" data-size="-2" title="Smaller text" aria-label="Smaller text">A−</button><button type="button" class="icon-btn" data-size="2" title="Larger text" aria-label="Larger text">A+</button></span>
+      <span class="sizes" data-for="read type"><button type="button" class="icon-btn" data-size="-2" title="Smaller text" aria-label="Smaller text">A−</button><button type="button" class="icon-btn" data-size="2" title="Larger text" aria-label="Larger text">A+</button></span>
       <span class="pos"><button type="button" class="icon-btn" id="prevBtn" title="Back" aria-label="Back">‹</button><button type="button" id="posText" disabled></button><button type="button" class="icon-btn" id="nextBtn" title="Next" aria-label="Next">›</button></span>
     </div>
 
@@ -86,24 +86,28 @@
       </div>
 
       <div id="writeView" class="view" hidden>
-        <div class="tops"><div id="writeOrig" class="field orig" lang="he" dir="rtl"></div>
-          <div id="written" class="written" aria-label="Your handwriting"></div></div>
         <div class="work">
           <div class="panel model-panel">
             <div class="panel-head"><span id="modelPrint" lang="he"></span><span id="modelName" class="muted"></span><span id="strokeCount" class="muted"></span>
               <button type="button" class="icon-btn" id="replayBtn" title="Show the stroke order" aria-label="Show the stroke order"><svg class="ico" aria-hidden="true"><use href="#i-replay"/></svg></button></div>
             <div class="stage"><div class="frame"><svg id="modelSvg" viewBox="0 -122 240 358" aria-hidden="true"></svg></div></div>
           </div>
-          <div class="panel">
+          <div class="panel" id="padPanel">
             <div class="panel-head pad-head">
+              <span class="text-size"><button type="button" class="icon-btn" id="textDownBtn" title="Smaller text to copy" aria-label="Smaller text to copy">A−</button><button type="button" class="icon-btn" id="textUpBtn" title="Larger text to copy" aria-label="Larger text to copy">A+</button></span>
               <button type="button" class="icon-btn" id="undoLetterBtn" title="The last letter was wrong" aria-label="The last letter was wrong"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
               <button type="button" class="icon-btn" id="undoBtn" title="Undo the last stroke" aria-label="Undo the last stroke"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></button>
               <button type="button" class="icon-btn" id="clearPadBtn" title="Clear" aria-label="Clear"><svg class="ico" aria-hidden="true"><use href="#i-eraser"/></svg></button>
               <button type="button" class="btn small primary" id="checkBtn">Check</button>
             </div>
+            <div id="writeOrig" class="field orig" lang="he" dir="rtl"></div>
+            <div id="padBox">
             <div class="stage" id="padStage"><div class="pad-frame" id="padFrame"><svg id="padSvg" preserveAspectRatio="none" aria-hidden="true"></svg><canvas id="padInk" aria-label="Writing pad"></canvas></div></div>
             <div class="stage sheet-stage" id="sheetStage" hidden><div id="sheet"><svg id="sheetSvg" aria-hidden="true"></svg><canvas id="sheetInk" aria-label="One box for each letter"></canvas><div id="sheetBtns"></div></div></div>
+            <button type="button" class="icon-btn" id="zoomBtn"></button>
+            </div>
             <div id="pageNav" hidden><button type="button" class="btn small" id="pageBack">‹ Back</button><span id="pageInfo"></span><button type="button" class="btn small" id="pageNext">Next ›</button></div>
+            <div id="written" class="written" aria-label="Your handwriting"></div>
           </div>
         </div>
         <div class="foot"><div id="result" aria-live="polite"></div><div id="writeMeaning" class="meaning" aria-live="polite"></div></div>
@@ -125,7 +129,6 @@
         <button type="button" class="btn small" id="modelBtn" data-for="write">How to write</button><button type="button" class="btn small" id="outlineBtn" data-for="write">Outline</button>
         <select id="scriptSel" data-for="write" aria-label="Script"><option value="cursive">Cursive</option><option value="print">Print</option></select>
         <span class="size-set" data-for="write"><button type="button" class="icon-btn" id="sizeDownBtn" title="Write smaller" aria-label="Write smaller">−</button><span id="sizeOut"></span><button type="button" class="icon-btn" id="sizeUpBtn" title="Write larger" aria-label="Write larger">+</button></span>
-        <button type="button" class="icon-btn" id="zoomBtn" data-for="write"></button>
       </span>
     </div>
   </section>
