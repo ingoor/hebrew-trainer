@@ -8,7 +8,7 @@ Open it: https://ingoor.github.io/hebrew-trainer/ (works offline after the first
 ## What it does
 
 - **One text, three modes.** Read shows the whole text. Type and Write split it at sentence ends (25 and 6 words, a setting). Each mode keeps its own place.
-- **Texts:** paste (headings and bold words stay), EPUB, PDF (also scanned ones), web pages with the headlines of news sites, a suggested text, a new text on your own topic, single words to practise letters, the alphabet, or one of the last 20.
+- **Texts:** paste (headings and bold words stay), EPUB, PDF (also scanned ones), web pages with the headlines of news sites, a suggested text, a new text on your own topic, single words to practise letters, the alphabet, or one of the last 20. The last 5 books always stay in the list.
 - **Suggested texts** are written by Gemini around the words of the vocabulary that are due, so that they make sense. This needs a free key from Google on each device.
 - **Read:** contents, sections that follow while scrolling, copy mode, meaning while pointing, right click to add a word. At the end, or with Self-check, you say how well you understood the text and which words you knew.
 - **Type:** Hebrew or phonetic keyboard, keys on the screen, hands that show the finger, speech for letters and words, wrong letters corrected by themselves or by hand.
@@ -31,7 +31,7 @@ Plain HTML, CSS and JavaScript without a build step. The files in `js/` are clas
 |---|---|
 | `js/base.js` | small helpers, days, messages |
 | `js/store.js` | settings, everything that is saved, backup |
-| `js/text.js` | letters and words of a text, splitting into parts, the last 20 texts |
+| `js/text.js` | letters and words of a text, splitting into parts, the last 20 texts and 5 books |
 | `js/dict.js`, `js/hebrew.js`, `js/letters.js` | dictionary; letters and keyboard layout; stroke models and the letter check (copied unchanged) |
 | `js/words.js` | translation, speech, the popup of a word |
 | `js/session.js` | one run: clock and letter counts |

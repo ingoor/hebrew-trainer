@@ -150,6 +150,7 @@ main { flex: 1; min-height: 0; display: flex; position: relative; }
 /* self-check after reading, setup guide */
 .review { display: grid; gap: 12px; justify-items: center; font: 16px/1.45 var(--ui); direction: ltr; margin-bottom: 18px; } .review h2 { margin: 0; } .review .seg { flex-wrap: wrap; justify-content: center; } .review > div:last-child { width: 100%; } .rv-words { max-width: 640px; margin: 0 auto; text-align: left; } .rv-words > .btn { margin-top: 8px; }
 .rv-row { grid-template-columns: minmax(80px, auto) minmax(0, 1fr); } .rv-row .v-main { justify-self: start; } .rv-acts { grid-column: 1 / -1; gap: 6px; align-items: center; } .rv-tr { min-height: 40px; border: 0; background: none; color: var(--mut); text-align: left; text-decoration: underline; padding: 4px; } .rv-tr.open { color: var(--ink); text-decoration: none; }
+#syncBooks { margin: 8px 0; } #syncBooks li { padding: 3px 0; }
 #guideDlg { padding-top: 0; } #guideDlg .dlg-head { position: sticky; top: 0; z-index: 1; background: var(--paper); padding-top: 14px; } #guideBody details { scroll-margin-top: 64px; }
 #guideBody ol { padding-left: 22px; margin: 8px 0; } #guideBody li { margin: 8px 0; } #guideBody ol { list-style: decimal; } #guideBody .row { margin: 10px 0; }
 

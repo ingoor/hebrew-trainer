@@ -51,7 +51,7 @@ const emptySkill = () => ({ sessions: [], archive: emptyAgg(), progress: [], old
 const blank = () => ({
   settings: { ...DEFAULTS },
   ui: { mode: 'read', textId: '', skill: 'type' },
-  texts: [],         // the last 20, newest first: { id, t: last used, text, src: own|suggest|alpha|example|web|gemini|book, title?, place: { read, type, write } (word numbers),
+  texts: [],         // the last 20 and at least the last 5 books, newest first: { id, t: last used, text, src: own|suggest|alpha|example|web|gemini|book, title?, place: { read, type, write } (word numbers),
                      //   pt: { read, type, write } (when), did }. Books and pages: see js/docs.js
   vocab: [],         // as in the Hebrew Reader: { id, word, k, tr, added, archived, s?, ctx?, src?, note? } plus pr: { type, cursive, print, last }
   answers: {},       // flashcard answers per day: { 'yyyy-mm-dd': { n, ok, nw } }

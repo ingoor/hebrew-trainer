@@ -1,5 +1,5 @@
 'use strict';
-/* The text: its letters and words, its parts, and the list of the last 20 texts. */
+/* The text: its letters and words, its parts, and the list of the last 20 texts and 5 books. */
 
 /* Letters and words of a text, as in the Typing and Writing Trainer.
    targets: { ch, disp: with vowel marks }, words: { start, end, say }, wordAt[i]: the word of letter i or -1 */
@@ -64,13 +64,13 @@ function splitParts(text, max) {
 }
 const partAt = (parts, word) => { let k = 0; parts.forEach((p, i) => { if (p.from <= word) k = i; }); return k; };
 
-/* ---------- the last 20 texts ---------- */
+/* ---------- the last 20 texts, and in any case the last 5 books ---------- */
 const EXAMPLE_TEXT = `בוקר בשוק
 דנה הולכת לשוק בבוקר. היא קונה לחם, גבינה ופירות. המוכר אומר: שלום, מה שלומך היום? דנה אומרת: טוב מאוד, תודה!
 בשוק יש הרבה אנשים. ילד קטן אוכל תפוח אדום. אישה זקנה מחפשת עגבניות טובות. דנה שומעת מוזיקה יפה מבית הקפה.
 אחרי הקניות דנה שותה קפה עם חברה. הן מדברות וצוחקות. בצהריים דנה חוזרת הביתה ומבשלת ארוחה טובה.`;
 const Texts = (() => {
-  const MAX = 20;
+  const MAX = 20, BOOKS = 5;                               // as TEXTS and BOOKS in google-sheet/Code.gs
   const SOURCES = { own: 'Own text', suggest: 'Single words', alpha: 'Alphabet', example: 'Example', web: 'Web page', gemini: 'Written by Gemini', book: 'Book' };
   const isBook = x => !!x && (x.kind === 'epub' || x.kind === 'pdf');
   const valid = x => !!x && typeof x === 'object' && typeof x.id === 'string' && x.t > 0 && !!x.place && typeof x.place === 'object' && (isBook(x) ? x.n > 0 : (typeof x.text === 'string' && !!x.text.trim()) || x.away === 1);
@@ -92,8 +92,10 @@ const Texts = (() => {
   }
   function trim() {
     const all = data.texts.sort((a, b) => b.t - a.t);
-    data.texts = all.slice(0, MAX);
-    for (const x of all.slice(MAX)) if (x.kind) Store.doc.del(x.id);
+    /* Many short texts must not push out a book that is still being read */
+    let books = 0; const old = [];
+    data.texts = all.filter((x, i) => { const stay = (isBook(x) && ++books <= BOOKS) || i < MAX; if (!stay) old.push(x); return stay; });
+    for (const x of old) if (x.kind) Store.doc.del(x.id);
   }
   /* Books, pages and formatted texts: o has the fields of the entry, content goes to the store for documents */
   function put(id, o, content) {

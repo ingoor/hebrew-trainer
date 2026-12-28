@@ -3,7 +3,7 @@
 You do not need this on a single device. The Hebrew Trainer works without it, and everything stays in your browser.
 
 With it, several devices share the vocabulary and review dates, statistics, streak and badges, texts and books with your place in them, and settings.
-The data is in a Google Sheet of your own, and books, pages and long texts are in the folder "Hebrew Trainer texts" in your Google Drive.
+The data is in a Google Sheet of your own, and books, pages and long texts are in the folder "Hebrew Trainer" in your Google Drive, which the script makes. Drag the sheet into that folder to have everything in one place; both keep working wherever you move them.
 It is free and runs in your own Google account. `Code.gs` is the script that belongs in the sheet, `appsscript.json` lists its permissions.
 
 ## Set it up
@@ -23,7 +23,7 @@ The cloud button at the top is only there when the device is connected. A dot me
 - Text size, voice, keyboard, layout and the look stay separate on each device. The Gemini key is never synced.
 - In the tab **Words** you can edit word, translation, note, status, sentence and source, and type new words in a new row. To delete a word, delete it in the app or set its status to `deleted`. A row that is simply removed comes back.
 - The other tabs are only for looking.
-- Removing a text removes it on all devices. Its file goes to the bin of Google Drive, where it stays for 30 days. The same happens when a text is no longer among the last 20.
+- Removing a text removes it on all devices. Its file goes to the bin of Google Drive, where it stays for 30 days. The same happens when a text is no longer among the last 20. The last 5 books (EPUB, PDF) always stay, also after many newer texts. Settings > Sync lists the books and where they are.
 - On mobile data, books wait for Wi-Fi or until you open them. Files over 100 MB stay on their own device.
 - The hidden columns belong to the script.
 

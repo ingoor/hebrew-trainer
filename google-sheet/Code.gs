@@ -1,6 +1,6 @@
 /**
  * Hebrew Trainer: keeps the vocabulary, statistics, texts and settings of all your devices in this Google Sheet,
- * and books and pages in a folder in Google Drive. Sync is optional; the app works without it.
+ * and books (EPUB, PDF), pages and long texts in the folder "Hebrew Trainer" in Google Drive. The sheet can be moved into that folder. Sync is optional; the app works without it.
  * The app sends its changes to doPost and gets back what changed elsewhere.
  * The permissions are listed in appsscript.json. For Drive it is only "files made by this script".
  * How to set it up: see README.md in this folder. Run setup() once, then deploy as a web app.
@@ -8,8 +8,8 @@
  * @OnlyCurrentDoc
  */
 const APP = 'https://ingoor.github.io/hebrew-trainer/';
-const CONNECT = 'Connect', FOLDER = 'Hebrew Trainer texts';
-const TEXTS = 20, REMOVED = 200;                        // texts to keep, and removed ones to remember so that no device brings them back
+const CONNECT = 'Connect', FOLDER = 'Hebrew Trainer';
+const TEXTS = 20, BOOKS = 5, REMOVED = 200;             // texts to keep, in any case the last 5 books, and removed ones to remember so that no device brings them back
 const PART = 4 * 1024 * 1024, PAGE = 2500, PAGE_SIZE = 3e6;
 /* The last columns of every tab belong to the script and are hidden. */
 const HIDDEN = ['Key', 'Data', 'Revision', 'Check'];
@@ -162,8 +162,10 @@ function drop(t, test) {
 /* Keeps the newest texts. Every device does the same with its own list. */
 function trimTexts(t, trash) {
   const newest = t.rows.slice().sort((a, b) => b.g.m[0] - a.g.m[0]), live = newest.filter(r => r.g.m[1]);
-  for (const r of live.slice(TEXTS)) if (r.g.f) trash.push(r.g.f[1].file);
-  const keep = new Set(live.slice(0, TEXTS).concat(newest.filter(r => !r.g.m[1]).slice(0, REMOVED)));
+  let books = 0;
+  const stay = live.filter((r, i) => (/^(epub|pdf)$/.test(r.g.m[1].kind) && ++books <= BOOKS) || i < TEXTS), kept = new Set(stay);
+  for (const r of live) if (!kept.has(r) && r.g.f) trash.push(r.g.f[1].file);
+  const keep = new Set(stay.concat(newest.filter(r => !r.g.m[1]).slice(0, REMOVED)));
   drop(t, r => !keep.has(r));
 }
 
@@ -384,10 +386,11 @@ function secret() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/
 function showConnect(book, props) {
   const s = book.getSheetByName(CONNECT) || book.insertSheet(CONNECT, 0);
   s.setColumnWidth(1, 220); s.setColumnWidth(2, 720);
-  s.getRange('A1:A4').setValues([['Connect a device'], ['1. Web app address'], ['2. Secret key'], ['3. Link for your devices']]);
+  s.getRange('A1:A5').setValues([['Connect a device'], ['1. Web app address'], ['2. Secret key'], ['3. Link for your devices'], ['Folder for your books']]);
   s.getRange('A1').setFontWeight('bold');
   s.getRange('B1').setValue('Paste the web app address in B2. Then open this sheet on each device and tap the link in B4. Keep the link private.');
   s.getRange('B3').setValue("'" + props.getProperty('KEY'));
   s.getRange('B4').setFormula('=IFERROR(HYPERLINK("' + APP + '#sync="&REGEXEXTRACT(B2,"/s/([A-Za-z0-9_-]+)")&"."&B3),"Paste the web app address in B2 first")');
-  s.getRange('B1:B4').setWrap(true);
+  s.getRange('B5').setFormula('=HYPERLINK("https://drive.google.com/drive/folders/' + folder(props) + '","Open the folder. You can drag this sheet into it, to have everything in one place.")');
+  s.getRange('B1:B5').setWrap(true);
 }

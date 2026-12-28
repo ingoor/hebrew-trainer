@@ -382,6 +382,11 @@ const Sync = (() => {
     const up = data.texts.filter(goesUp).length, down = data.texts.filter(comesDown).length;
     return [up && `${plural(up, 'text')} still to be stored in Google Drive.`, down && `${plural(down, 'text')} still to be loaded to this device.`, (up || down) && metered() && 'Books wait for Wi-Fi.'].filter(Boolean).join(' ');
   }
+  function bookList() {
+    const l = data.texts.filter(Texts.isBook), state = x => (x.away ? (x.fc ? 'in Google Drive, not on this device yet' : 'only on your other device so far') : x.fc ? 'on this device and in Google Drive'
+      : stuck.has(x.id + x.fc) ? 'not in Google Drive: the file is missing here or larger than 100 MB' : 'waiting to be stored in Google Drive');
+    return l.length > 0 && h('div', { id: 'syncBooks' }, mk('b', null, 'Books (EPUB, PDF)'), h('ul', {}, l.map(x => h('li', {}, h('bdi', {}, Texts.titleOf(x)), mk('span', 'muted', ': ' + state(x))))));
+  }
   function paint() {
     const b = $('syncBtn'), s = z(), err = s && (s.err || s.terr);
     b.hidden = !s;
@@ -402,6 +407,7 @@ const Sync = (() => {
     }
     panelEl.replaceChildren(mk('p', null, running || moving ? 'Syncing…' : s.err || (s.terr ? 'Files: ' + s.terr : 'This device is connected.')),
       mk('p', 'muted', [s.at ? `Last synced ${fmtDateTime(s.at)}.` : 'Not synced yet.', waiting() && 'Changes are waiting to be sent.', filesLine()].filter(Boolean).join(' ')),
+      ...[bookList()].filter(Boolean),
       h('div', { className: 'row wrap' }, h('button', { type: 'button', className: 'btn primary', disabled: running, onclick: () => run(true) }, 'Sync now'), s.url && button('Open the sheet', () => window.open(s.url, '_blank', 'noopener')), s.folder && button('Open the folder', () => window.open(s.folder, '_blank', 'noopener')),
         button('Copy link for another device', copy), button('Disconnect…', disconnect)),
       mk('p', 'muted', 'Open the copied link on the other device. Keep it private: whoever has it can read and change your data. Text size, voice, keyboard, layout and the look stay separate on each device.'));
