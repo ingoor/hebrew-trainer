@@ -1,7 +1,7 @@
 // Shared by the tests. Needs playwright-core (npm install --no-save playwright-core) and an installed Chrome.
 const { chromium } = require(process.env.PLAYWRIGHT || 'playwright-core'), serve = require('./server.js');
-exports.run = async (name, fn) => {
-  const s = await serve(0), url = `http://localhost:${s.address().port}/`, b = await chromium.launch({ channel: 'chrome' });
+exports.run = async (name, fn, args = []) => {
+  const s = await serve(0), url = `http://localhost:${s.address().port}/`, b = await chromium.launch({ channel: 'chrome', args });
   let bad = 0, n = 0;
   const ok = (what, cond, info) => { n++; if (!cond) { bad++; console.log(`  FAIL ${name}: ${what}`, info === undefined ? '' : JSON.stringify(info)); } };
   const page = async (o = {}) => {

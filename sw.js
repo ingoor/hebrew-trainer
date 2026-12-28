@@ -1,5 +1,5 @@
 /* Offline: the whole app is stored when it is installed. Raise VERSION (and APP_VERSION in js/base.js) with every release. */
-const VERSION = '0.4.11', CACHE = 'hebrew-trainer-' + VERSION, FONTS = 'hebrew-trainer-fonts';
+const VERSION = '0.4.12', CACHE = 'hebrew-trainer-' + VERSION, FONTS = 'hebrew-trainer-fonts';
 const FILES = ['./', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
   ...['base', 'store', 'text', 'docs', 'dict', 'hebrew', 'letters', 'words', 'session', 'suggest', 'progress', 'review', 'read', 'type', 'hands', 'sheet', 'write', 'vocab', 'trainer', 'gemini', 'guide', 'import', 'sync', 'changes', 'app'].map(f => `js/${f}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
@@ -10,7 +10,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   if (u.origin === location.origin) {
     /* Online: the newest file. Offline or slow: the stored one. */
-    const page = e.request.mode === 'navigate';
+    /* Only the app itself: another page, such as listen-test.html, must not take its place in the offline copy */
+    const page = e.request.mode === 'navigate' && /\/(index\.html)?$/.test(u.pathname);
     e.respondWith((async () => {
       const c = await caches.open(CACHE), key = page ? './' : e.request;
       const stored = await c.match(key, { ignoreSearch: true });

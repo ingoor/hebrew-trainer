@@ -48,6 +48,7 @@ Plain HTML, CSS and JavaScript without a build step. The files in `js/` are clas
 | `js/sync.js` | optional sync; the script for the sheet is in `google-sheet/` |
 | `js/app.js` | tabs, dialogs, settings, keys, start |
 | `sw.js` | offline copy |
+| `listen-test.html`, `js/listen-test.js` | separate test page, not linked in the app: which reading mistakes Gemini and Chrome detect. Can be deleted after the test |
 
 Notes for later work:
 

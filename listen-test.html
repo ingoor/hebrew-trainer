@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en" data-look="paper" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Listening test · Hebrew Trainer</title>
+<meta name="robots" content="noindex">
+<script>
+/* Look and theme as in the app */
+(function (d) {
+  var g = function (k) { try { return localStorage.getItem('hebrew-trainer.' + k); } catch (e) { return null; } };
+  d.look = g('look') === 'eink' ? 'eink' : 'paper';
+  d.theme = g('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+})(document.documentElement.dataset);
+</script>
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700&family=Frank+Ruhl+Libre:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
+<style>
+body { display: block; overflow: auto; }
+main { display: block; overflow: visible; max-width: 760px; margin: 0 auto; padding: 14px 14px 40px; }
+h1 { font-size: 22px; margin: 0; }
+section { background: var(--paper); border: var(--b) solid var(--line); border-radius: var(--r); padding: 12px 14px; margin-top: 12px; }
+#sentence { font: 500 30px/1.5 var(--he); display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0; }
+#sentence button { font: inherit; background: none; border: 2px solid transparent; border-radius: var(--r); padding: 0 6px; min-height: var(--tap); }
+#sentence button[aria-pressed="true"] { border: 2px dashed var(--bad); }
+#why { font-weight: 600; } #plan { padding-left: 20px; list-style: disc; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+td bdi, th bdi { font: 500 21px/1.4 var(--he); }
+td.hit, td.miss, td.false { font-weight: 650; }
+td.miss, td.false { color: var(--bad); }
+td small { display: block; font-weight: 400; color: var(--mut); }
+#go { min-width: 180px; min-height: 52px; font-size: 18px; }
+#total { margin-bottom: 12px; }
+#copyOut { width: 100%; height: 160px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Listening test</h1>
+  <p>Read each sentence aloud <b>with the mistakes marked by a dashed box</b>. The tables show which of them Gemini and Chrome detect.</p>
+
+  <section aria-label="Settings">
+    <div class="row wrap"><span class="muted">Listen with</span><div class="seg" id="with" role="group" aria-label="Listen with"></div></div>
+    <p id="withNote" class="muted"></p>
+    <div class="row wrap"><label for="model" class="muted">Gemini model</label><select id="model"></select></div>
+    <p id="keyNote" class="bad" hidden>No Gemini key is saved in this browser. <a href="./">Open the Hebrew Trainer</a>, enter it under New text by Gemini, then reload this page.</p>
+  </section>
+
+  <section aria-label="Sentence">
+    <div class="row wrap between"><b id="no"></b><div class="row"><button type="button" class="btn small" id="prev">Previous</button><button type="button" class="btn small" id="next">Next</button></div></div>
+    <div id="sentence" lang="he" dir="rtl"></div>
+    <p id="why"></p>
+    <ul id="plan"></ul>
+    <p class="muted">Tap a word to mark or unmark it as a planned mistake, also afterwards if you made another one.</p>
+    <div class="row wrap"><button type="button" class="btn primary" id="go">Start reading</button><button type="button" class="btn" id="play" hidden>Play my recording</button></div>
+    <p id="state" role="status"></p>
+    <p id="err" class="bad" role="alert"></p>
+    <div id="found" class="scroll"></div>
+  </section>
+
+  <section aria-label="All sentences">
+    <h2>All sentences so far</h2>
+    <div id="total" class="scroll"></div>
+    <div class="row wrap"><button type="button" class="btn" id="copy">Copy results</button><button type="button" class="btn small quiet" id="clear">Clear results</button></div>
+    <p id="copyMsg" class="muted" role="status"></p>
+    <textarea id="copyOut" readonly hidden aria-label="Results as text"></textarea>
+  </section>
+
+  <p class="muted">The recording goes to Google for the check: to Gemini with your key, and to the speech recognition of Chrome. With a free key Google may use it to improve its products. This page keeps the recording only until the next one or until it is closed. The results stay until you close this tab.</p>
+</main>
+<script src="js/base.js"></script>
+<script src="js/listen-test.js"></script>
+</body>
+</html>

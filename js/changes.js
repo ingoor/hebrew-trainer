@@ -2,6 +2,9 @@
 /* What changed, for Settings › About. Every release adds an entry at the top: v = APP_VERSION, short = one line below the version,
    all = every change, for the Change Log. About shows the first 10; older entries can be deleted here. */
 const CHANGES = [
+  { v: '0.4.12', short: 'Preparation for a separate listening test page.', all: [
+    'A separate page tests how well Gemini and Chrome detect mistakes when you read aloud. The app itself works as before.',
+    'The offline copy of the app is no longer replaced when another page of the same address is opened.'] },
   { v: '0.4.11', short: 'About shows what is new, with a Change Log.', all: [
     'About shows the changes of the current version in short.',
     'The Change Log lists all changes of the last 10 versions.'] },
