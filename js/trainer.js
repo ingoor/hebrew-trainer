@@ -96,12 +96,12 @@ const Trainer = (() => {
   const advance = g => { if (g != null) S.pend = { v: byId(S.list[0]), g }; commit(); ask(); };
   function stop() { commit(); if (run) run.stop(); S = run = null; view = ''; Speech.stopAll(); if (App.tab === 'vocab') Vocab.render(); }
 
-  /* The frame around every question */
+  /* The frame around every question. Its head stays in view while the page scrolls, so that there is always a way out */
   function show(title, ...kids) {
     view = 'ask';
     box.replaceChildren(
-      h('div', { className: 'row between' }, h('span', {}, title, mk('span', 'muted', ` · ${S.done} of ${S.total} done`)), h('div', { className: 'row' }, S.undo.length > 0 && button('Undo', undo, 'small quiet'), button('Stop', stop, 'small'))),
-      h('div', { className: 'meter' }, h('i', { style: `width:${Math.round(100 * S.done / Math.max(1, S.total))}%` })), ...kids.flat().filter(Boolean));
+      h('div', { className: 'round-head' }, h('div', { className: 'row between' }, h('span', {}, title, mk('span', 'muted', ` · ${S.done} of ${S.total} done`)), h('div', { className: 'row' }, S.undo.length > 0 && button('Undo', undo, 'small quiet'), button('✕ Exit', stop, 'small'))),
+      h('div', { className: 'meter' }, h('i', { style: `width:${Math.round(100 * S.done / Math.max(1, S.total))}%` }))), ...kids.flat().filter(Boolean));
     box.parentElement.scrollTop = 0;
   }
   const title = () => (S.extra ? 'Extra practice' : EX[S.mode][0]);
