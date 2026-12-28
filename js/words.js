@@ -138,9 +138,9 @@ const WordPop = (() => {
     const out = h('div', { className: 'wp-out' }, mk('div', 'wp-en', '…'));
     const add = button('', async () => { add.disabled = true; await Vocab.add(w, { ctx: o.ctx, src: o.src }); if (t === token) paintAdd(); }, 'small');
     /* A word that is known by heart goes to the archive: it is no longer asked and loses its underline */
-    /* Part of an entry with several words: that entry can be archived here */
-    const phrase = data.vocab.find(v => v.id === el.dataset.phrase), entry = () => Vocab.find(w) || phrase;
-    const part = phrase && !Vocab.find(w) && h('div', { className: 'wp-note' }, 'Part of ', h('bdi', { lang: 'he' }, phrase.word), phrase.tr && ': ' + phrase.tr);
+    /* A word with a prefix, or part of an entry with several words: that entry is shown and can be archived here */
+    const other = data.vocab.find(v => v.id === el.dataset.entry), entry = () => Vocab.find(w) || other;
+    const part = other && !Vocab.find(w) && h('div', { className: 'wp-note' }, 'In your vocabulary: ', h('bdi', { lang: 'he' }, other.word), other.tr && ' (' + other.tr + ')');
     const arch = button('', () => { const v = entry(); if (v) Vocab.archive(v, !v.archived); paintAdd(); place(el.getBoundingClientRect()); }, 'small');
     const paintAdd = () => {
       const v = Vocab.find(w);
@@ -189,7 +189,7 @@ function meaningLine(el) {
       if (my !== t) return;
       const he = mk('bdi', 'ml-he', w); he.lang = 'he'; Vocab.underline([he]);
       el.replaceChildren(he, ...(r ? [r.p && mk('span', 'ml-pron', r.p), mk('b', null, r.e)].filter(Boolean) : [mk('span', 'muted', 'no translation')]));
-      if (!Vocab.find(w)) el.append(button('+ Vocabulary', async e => { const b = e.currentTarget; b.disabled = true; await Vocab.add(w); b.textContent = 'In vocabulary ✓'; }, 'small quiet'));
+      if (!Vocab.find(w) && !he.dataset.entry) el.append(button('+ Vocabulary', async e => { const b = e.currentTarget; b.disabled = true; await Vocab.add(w); b.textContent = 'In vocabulary ✓'; }, 'small quiet'));
     }
   };
 }

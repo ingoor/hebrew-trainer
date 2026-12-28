@@ -126,7 +126,7 @@ const Gemini = (() => {
       const html = h('div', {}, t.title && h('h2', {}, t.title), t.paragraphs.map(p => h('p', {}, p))).innerHTML, x = Docs.openHtml(html, { src: 'gemini', title: t.title || 'Text by Gemini' });
       if (!x) throw fail('The text has no Hebrew in it. Try again.');
       $('genDlg').close(); App.openText(x, 0);
-      const mine = new Set(words().map(v => v.k)), inText = new Set((x.text || '').split(/\s+/).map(w => plain(trimWord(w))).filter(w => mine.has(w))).size;
+      const inText = new Set(Vocab.matcher()((x.text || '').split(/\s+/).filter(Boolean)).filter(Boolean)).size;
       if (sug && inText) hint(`${plural(inText, 'word')} from your vocabulary in this text.`);
       if (t.model !== settings.genModel) hint(`Written by ${MODELS.find(m => m[0] === t.model)[1].split(':')[0]}, because your chosen model was not available.`);
     } catch (e) {

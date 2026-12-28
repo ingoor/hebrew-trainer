@@ -215,8 +215,8 @@ const ReadMode = (() => {
     const w = e.target.closest('.w');
     if (!w || pointer !== 'mouse' || copying) return;
     e.preventDefault(); hideTip();
-    const word = plain(w.textContent), v = Vocab.find(w.textContent);
-    if (v && !v.archived) { hint(`“${word}” is in your vocabulary already.`); return; }
+    const word = plain(w.textContent), v = Vocab.matcher()([w.textContent])[0];
+    if (v) { hint(`“${v.k}” is in your vocabulary already.`); return; }
     const p = place(w);
     await Vocab.add(w.textContent, { ctx: p.ctx, src: p.src });
     hint(`“${word}” was added to your vocabulary.`);

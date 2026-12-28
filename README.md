@@ -13,7 +13,7 @@ Open it: https://ingoor.github.io/hebrew-trainer/ (works offline after the first
 - **Read:** contents, sections that follow while scrolling, copy mode, meaning while pointing, right click to add a word. At the end, or with Self-check, you say how well you understood the text and which words you knew.
 - **Type:** Hebrew or phonetic keyboard, keys on the screen, hands that show the finger, speech for letters and words, wrong letters corrected by themselves or by hand.
 - **Write:** letter by letter, word by word or a whole text on pages, cursive or print, stroke order, size, a view with more room.
-- **Words, in every mode:** tap a word to hear it, translate it (own vocabulary, built-in dictionary, Google, MyMemory) add it to the vocabulary, or archive it when you know it by heart. Words of the vocabulary that are not archived have a dotted underline in all three modes, in the line below the text and in example sentences.
+- **Words, in every mode:** tap a word to hear it, translate it (own vocabulary, built-in dictionary, Google, MyMemory) add it to the vocabulary, or archive it when you know it by heart. Words of the vocabulary that are not archived have a dotted underline in all three modes, also with prefixes (בשוק for שוק), in the line below the text and in example sentences.
 - **Vocabulary:** seven exercises with spaced repetition (smart mix, flashcards, multiple choice, listening, typing, handwriting, fill the gap) and matching pairs, starter words, adding many words, statistics, export and import.
 - **Statistics per skill** (typing, writing cursive, writing print): wrong letters, rating, records, charts.
 - **Shared by all modes:** streak, daily goal in minutes or texts, badges, voice, look, text size.

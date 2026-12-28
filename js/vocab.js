@@ -10,20 +10,28 @@ const Vocab = (() => {
   const find = w => { const k = key(w); return data.vocab.find(v => v.k === k); };
   const active = () => data.vocab.filter(v => !v.archived);
   /* ---------- the dotted underline: every word that is in the vocabulary and not archived, wherever it stands ----------
-     matcher() gives a function: the words of a text in order -> for each the entry it belongs to, or undefined. Entries of several words
-     are found when all their words follow each other. */
+     matcher() gives a function: the words of a text in order -> for each the entry it belongs to, or undefined. A word also belongs to
+     an entry when only prefixes stand before it (בשוק, ושבשוק: שוק), unless it is a word of its own: כלב is in the dictionary, so it is
+     not כ + לב. Entries of several words are found when all their words follow each other (also בית הספר for בית ספר). */
+  const PREFIX = /^ו?(?:ש|כש|מש|לכש)?(?:מה|[הבלכמ])?$/;
+  function stems(w) {
+    const l = [w]; if (DICT.has(w) || find(w)) return l;
+    for (let n = 1; n <= 5 && w.length - n >= 2; n++) if (PREFIX.test(w.slice(0, n))) l.push(w.slice(n));
+    return l;
+  }
   function matcher() {
-    const one = new Map(), many = new Map();
+    const one = new Map(), many = new Map(), known = new Map();
     for (const v of active()) { const p = v.k.split(/\s+/).map(trimWord); if (p.length < 2) one.set(v.k, v); else many.set(p[0], [...(many.get(p[0]) || []), { v, p }]); }
+    const look = w => { if (!known.has(w)) { const l = one.size || many.size ? stems(w) : []; known.set(w, { v: one.get(l.find(x => one.has(x))), many: many.size ? l.flatMap(x => many.get(x) || []) : [] }); } return known.get(w); };
     return words => {
-      const k = words.map(key), hit = k.map(w => one.get(w));
-      if (many.size) k.forEach((w, i) => { for (const { v, p } of many.get(w) || []) if (p.every((x, n) => k[i + n] === x)) p.forEach((_, n) => { hit[i + n] = hit[i + n] || v; }); });
+      const k = words.map(key), found = k.map(look), hit = found.map(f => f.v);
+      found.forEach((f, i) => { for (const { v, p } of f.many) if (p.every((x, n) => !n || k[i + n] === x || k[i + n] === 'ה' + x)) p.forEach((_, n) => { hit[i + n] = hit[i + n] || v; }); });
       return hit;
     };
   }
-  /* els: the elements of the words; words: their text, when it is not simply what they show */
+  /* els (each gets the id of its entry): the elements of the words; words: their text, when it is not simply what they show */
   function underline(els, words = els.map(e => e.textContent), match = matcher()) {
-    match(words).forEach((v, i) => { els[i].classList.toggle('in-vocab', !!v); if (v && /\s/.test(v.k)) els[i].dataset.phrase = v.id; else delete els[i].dataset.phrase; });
+    match(words).forEach((v, i) => { els[i].classList.toggle('in-vocab', !!v); if (v) els[i].dataset.entry = v.id; else delete els[i].dataset.entry; });
   }
   /* A sentence as nodes, with its words underlined */
   function marked(text) {
@@ -79,9 +87,8 @@ const Vocab = (() => {
   /* Words typed or written without a mistake: noted with the word, but the review date stays as it is */
   function practised(skill, words) {
     let n = 0;
-    for (const k of new Set(words.map(key))) {
-      const v = data.vocab.find(x => x.k === k && !x.archived);
-      if (!v) continue;
+    const match = matcher();
+    for (const v of new Set(words.map(w => match([w])[0]).filter(Boolean))) {
       v.pr = v.pr || {}; v.pr[skill] = (v.pr[skill] || 0) + 1; v.pr.last = Date.now(); touch(v); n++;
     }
     if (n) save();

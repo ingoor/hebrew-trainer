@@ -36,7 +36,7 @@ run('copying from the older apps', async ({ page, ok }) => {
   ok('keys and links of the older apps are not taken', await p.evaluate(() => !JSON.stringify(data).includes('SECRET') && !localStorage.getItem('hebrew-trainer.genkey')));
   await p.evaluate(() => { App.setMode('read'); App.openText(data.texts.find(x => x.kind === 'epub')); }); await p.waitForFunction(() => ReadMode.section === 3 && document.querySelector('#reader [data-sec="3"] .w')); await p.waitForTimeout(400); ok('a copied book opens where you were, in the middle of its chapter', await p.evaluate(() => App.text.place.read > 80 && App.text.place.read < 160 && App.text.sec.read === 3), await p.evaluate(() => App.text));
   ok('a copied page keeps its address', await p.evaluate(() => data.texts.some(x => x.url === 'https://a.b/c' && x.src === 'web' && x.text === 'תוכן הכתבה כאן')));
-  await p.evaluate(() => Store.flush()); await p.reload(); await p.waitForFunction('App.ready'); ok('still there after a reload', JSON.parse(await mine()).v.length === 2);
+  await p.evaluate(() => Store.flush()); await p.reload(); await p.waitForFunction('typeof App !== "undefined" && App.ready'); ok('still there after a reload', JSON.parse(await mine()).v.length === 2);
   /* broken and missing data */
   const q = await page({ init: seed, arg: { hv: '{broken', 'hebrew-typing-trainer.sessions.v1': '[]', hrec: [{ id: 'x', kind: 'paste' }], hts: 'null' } });
   ok('broken data does no harm', await q.evaluate(async () => { const f = await OldApps.read(); await OldApps.apply(f); return OldApps.preview(f).length === 0; }));

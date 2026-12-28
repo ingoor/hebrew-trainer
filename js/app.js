@@ -141,7 +141,7 @@ const App = {
   did(mode) { const x = this.text; if (x && !(x.did && x.did[mode])) { x.did = { ...x.did, [mode]: 1 }; Store.save('texts'); } },
   partDone(mode, { run, k, parts, clean }) {
     run.finish(); this.did(mode);
-    const s = Docs.bodySec(this.text), p = run.p, known = Vocab.practised(run.skill, clean), part = parts[k], other = mode === 'type' ? 'write' : 'type';
+    const s = Docs.bodySec(this.text), p = run.p, known = Vocab.practised(run.skill, clean), part = parts[k];
     const inPart = k < parts.length - 1, more = inPart || (s != null && s < this.text.n - 1);
     const msgs = [...Progress.feedback(run.skill, p), ...this.progressed()];
     if (known) msgs.push(`${plural(known, 'word')} from your vocabulary without a mistake.`);
@@ -151,15 +151,19 @@ const App = {
       h('ul', { className: 'msgs' }, msgs.map(t => mk('li', null, t))),
       h('div', { className: 'row center wrap' },
         more ? button('Next part', () => this.move(1), 'primary') : button('New suggested text', () => this.suggest(), 'primary'),
-        button(mode === 'type' ? 'Write this part' : 'Type this part', () => this.setMode(other, part.from, s)),
+        ...[['read', 'Read this part'], ['type', 'Type this part'], ['write', 'Write this part']].filter(([m]) => m !== mode).map(([m, t]) => button(t, () => this.setMode(m, part.from, s))),
         button('Again', () => this.restart()),
         !more && button('Choose a text', openTexts))
-    ]);
+    ], true);
   }
 };
 
 /* ---------- cards over the practice area ---------- */
-function card(kids) { $('cardIn').replaceChildren(...kids.filter(Boolean)); $('cardWrap').hidden = false; }
+/* light: a message that a click outside it (or Escape) closes. Not at once, because the tap that finished the part may still be going on */
+let cardLight = 0;
+function card(kids, light) { $('cardIn').replaceChildren(...kids.filter(Boolean)); $('cardWrap').hidden = false; cardLight = light ? performance.now() : 0; }
+const cardCanClose = () => !$('cardWrap').hidden && cardLight > 0 && performance.now() - cardLight > 400;
+document.addEventListener('click', e => { if (cardCanClose() && !(e.target.closest && e.target.closest('#cardIn, button, select, input, a, dialog'))) closeCards(); });
 function closeCards() { App.paused = false; $('cardWrap').hidden = true; }
 function showModeView() {
   for (const m of Object.keys(MODES)) $(m + 'View').hidden = m !== App.mode;
@@ -412,7 +416,7 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('close',
 document.addEventListener('keydown', e => {
   if (!App.ready || document.querySelector('dialog[open]')) return;
   if (e.key === 'Escape') {
-    if (WordPop.visible) WordPop.hide(); else if (App.tab === 'practice') App.pause(); else if (App.tab === 'vocab') Vocab.back();
+    if (WordPop.visible) WordPop.hide(); else if (App.tab === 'practice' && cardLight && !$('cardWrap').hidden) closeCards(); else if (App.tab === 'practice') App.pause(); else if (App.tab === 'vocab') Vocab.back();
     return;
   }
   const t = e.target;

@@ -28,7 +28,7 @@ run('one text in three modes, parts', async ({ page, ok }) => {
   await mode(p, 'read'); await p.waitForTimeout(100); ok('reading place after two other modes', Math.abs(await p.evaluate(() => App.text.place.read) - read) < 3);
   await mode(p, 'type'); ok('typing place after switching', await p.textContent('#posText') === typePos);
   await mode(p, 'write'); ok('writing place after switching', await p.textContent('#posText') === writePos);
-  await p.evaluate(() => Store.flush()); await p.reload(); await p.waitForFunction('App.ready');
+  await p.evaluate(() => Store.flush()); await p.reload(); await p.waitForFunction('typeof App !== "undefined" && App.ready');
   ok('after a reload: mode and place', await p.evaluate(() => App.mode) === 'write' && await p.textContent('#posText') === writePos);
   ok('after a reload: text', await p.evaluate(t => App.text.text === t, T));
   await mode(p, 'type'); ok('after a reload: typing place', await p.textContent('#posText') === typePos);
